@@ -411,13 +411,17 @@
 ;;;               interned: The object is uniquely identified, and stored.
 ;;;                         In tree form, these objects are
 ;;;                         represented by themselves.
-;;;      presumed-interned: The object is uniquely identified, or it
-;;;                         consists of an object it, but no store.
-;;;                         In the second case, the object is presumed
-;;;                         to have originated from an interned object,
-;;;                         and then gotten its store dropped. When put
-;;;                         in the context of a store, that store should
-;;;                         have an interned object with the same id.
+;;;               detached: A stored object whose recorded store is nil.
+;;;                         These may only be created from interned
+;;;                         objects by nilling their store. That lets
+;;;                         them be used in queries and templates as
+;;;                         references to interned objects, without
+;;;                         having to drag the store along store. When
+;;;                         put in the context of a store, that store
+;;;                         should have an interned object with the
+;;;                         same id.
+;;;    presumed-identified: The object is uniquely identified or detached.
+;;;      presumed-interned: The object is interned or detached.
 
 ;;; Second, there are objects that might have several elements that
 ;;; reference them, but that don't have any notable identifying
@@ -456,15 +460,30 @@
   (and (stored-entity? immutable-entity)
        (uniquely-identified-object? immutable-entity)))
 
+(defn detached-object?
+  "Return true if the entity is a stored object, but its store is
+  nil. These are used in queries and templates as references to
+  uniquely identified objects, without having to be tied to a
+  particular store."
+  [immutable-entity]
+  (and (stored-entity? immutable-entity)
+       (object? immutable-entity)
+       (nil? (:store immutable-entity))))
+
+(defn presumed-identified-object?
+  "Return true if the entity, which must be immutable, is either a
+  uniquely identified object or a detached object."
+  [immutable-entity]
+  (or (uniquely-identified-object? immutable-entity)
+      (detached-object? immutable-entity)))
+
 (defn presumed-interned-object?
   "Return true if the entity, which must be immutable, is a uniquely
   identified object, and is stored, or is a stored object entity, but
   with no store given."
   [immutable-entity]
   (or (interned-object? immutable-entity)
-      (and (stored-entity? immutable-entity)
-           (object? immutable-entity)
-           (nil? (:store immutable-entity)))))
+      (detached-object? immutable-entity)))
 
 (defn tree-entity?
   "Return true if the entity is safe to recurse through without a
@@ -682,47 +701,6 @@
           (make-tree-object-copying-id
            entity (concat (all-elements entity) elements-to-add))
           :else (make-tree-element entity elements-to-add))))
-
-(defn map-subparts
-  "Run the function on each subpart of the entity, and reassemble the
-  entity from the results. For an element entity, the subparts are its
-  content and its elements; for a non presumed interned object, they
-  are its elements. Interned objects and primitives are returned
-  unchanged. The function must return the same kid of entity as it
-  gets. If the function turns an element into nil, that element will
-  be removed."
-  [f entity]
-  (cond (element? entity)
-        (make-tree-element (f (content entity))
-                           (keep f (forward-elements entity))
-                           (entity-direction entity))
-        (and (object? entity) (not (presumed-interned-object? entity)))
-        (let [new-elements (keep f (all-elements entity))]
-          (make-tree-object-copying-id entity new-elements))
-        :else
-        entity))
-
-(defn pre-traverse-entity
-  "Recursively run the function on all the elements of the entity, from
-  the top down up, going through objects that are not presumed
-  interned. The function must return the same kid of entity as it
-  gets. If the function turns an element into nil, that element will
-  be removed."
-  [f entity]
-  (assert (tree-entity? entity))
-  (letfn [(recurse [e] (map-subparts recurse (f e)))]
-    (recurse entity)))
-
-(defn post-traverse-entity
-  "Recursively run the function on all the elements of the entity and
-  their content, from the leaves up, going through objects that are
-  not presumed interned. The function must return an element or a
-  primitive. If the function turns an element into nil, that element
-  will be removed."
-  [f entity]
-  (assert (tree-entity? entity))
-  (letfn [(recurse [e] (f (map-subparts recurse e)))]
-    (recurse entity)))
 
 (defn threaded-traverse-helper
   "Build the recursive worker for threaded-traverse. Given pre-fn
@@ -1088,13 +1066,16 @@
                                     (update (conflux-tree-object-id e)
                                             (fnil inc 0)))])
         counts (threaded-traverse tree count-conflux-pre-fn nil {})
-        convert-unshared (fn [e] (if (and (conflux-tree-object? e)
-                                          (= (get counts
-                                                  (conflux-tree-object-id e))
-                                             1))
-                                   (make-tree-object (all-elements e))
-                                   e))] 
-    (post-traverse-entity convert-unshared tree)))
+        convert-unshared (fn [_ e _ cd]
+                           [(if (and (conflux-tree-object? e)
+                                     (= (get counts (conflux-tree-object-id e))
+                                        1))
+                              (make-tree-object (all-elements e))
+                              e)
+                            cd])
+        [converted _] (threaded-traverse tree identity-pre-fn
+                                         convert-unshared nil)]
+    converted))
 
 (defn to-tree
   "Return a tree form of the entity. Cycles and repeated references

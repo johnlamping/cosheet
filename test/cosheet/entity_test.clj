@@ -679,43 +679,6 @@
   (is (= (add-elements-to-entity (make-tree-object '(1 2 (3 4))) '(5 (6 7)))
          (make-tree-object '(1 2 (3 4) 5 (6 7))))))
 
-(deftest map-subparts-test
-  (let [incrementer #(if (number? %) (inc %) %)]
-    (is (= (map-subparts incrementer '(1 5 (2 3) 4))
-           '(2 6 (2 3) 5)))
-    (is (= (map-subparts incrementer (id->object (make-item-id "foo") nil))
-           (id->object (make-item-id "foo") nil)))
-    (is (= (map-subparts incrementer (make-tree-object '(5 (2 3) 4)))
-           (make-tree-object '(6 (2 3) 5))))))
-
-(deftest post-traverse-entity-test
-  (is (check (post-traverse-entity
-              #(cond (number? %) (inc %)
-                     (interned-object? %) (id->object (make-item-id "bar") nil)
-                     (= % '(3 4)) nil
-                     :else %)
-              `(1 (2 3)
-                  (~(make-tree-object
-                       `(4 (5 6))))
-                  (~(id->object (make-item-id "foo") nil))))
-             `(2 (~(make-tree-object
-                    `(5 (6 7))))
-                 (~(id->object (make-item-id "bar") nil))))))
-
-(deftest pre-traverse-entity-test
-  (is (check (pre-traverse-entity
-              #(cond (number? %) (inc %)
-                     (interned-object? %) (id->object (make-item-id "bar") nil)
-                     (= % '(2 3)) nil
-                     :else %)
-              `(1 (2 3)
-                  (~(make-tree-object
-                     `(4 (5 6))))
-                  (~(id->object (make-item-id "foo") nil))))
-             `(2 (~(make-tree-object
-                    `(5 (6 7))))
-                 (~(id->object (make-item-id "bar") nil))))))
-
 (deftest threaded-traverse-test
   (let [;; Trivial pre/post: leave the entity unchanged, but use the
         ;; caller-data as a counter or accumulator.

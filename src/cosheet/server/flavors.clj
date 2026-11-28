@@ -4,7 +4,7 @@
     [canonical :refer [canonicalize]]
     [entity :refer [object? element? label-element? reverse? primitive?
                     non-type-object? presumed-interned-object? tree-entity?
-                    uniquely-identified-object? interned-object? id->entity
+                    interned-object? id->entity presumed-identified-object?
                     content all-elements forward-elements entity-direction
                     content->elements label->content link-type object-type
                     make-tree-element make-tree-object make-tree-id
@@ -233,8 +233,7 @@
        (fn [_ entity _ caller-data]
          (if (or (and (element? entity) (semantic-element? entity))
                  (and (object? entity)
-                      (not (uniquely-identified-object? entity))
-                      (not (presumed-interned-object? entity))))
+                      (not (presumed-identified-object? entity))))
            [entity caller-data]
            [[:entity/do-not-process entity] caller-data]))
        (fn [_ assembled _ caller-data]
@@ -345,8 +344,7 @@
   is allowed to be made transparent."
   [entity]
   (and (object? entity)
-       (not (uniquely-identified-object? entity))
-       (not (presumed-interned-object? entity))))
+       (not (presumed-identified-object? entity))))
 
 (defn make-object-holders-transparent
   "Return the template with transparency added to each forward element

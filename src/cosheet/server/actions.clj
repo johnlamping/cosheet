@@ -713,6 +713,7 @@
         (let [root-id (map-reporter-get-current (:client-state session-state)
                                                 :root-id)
               link-subject (directed-id->subject-value store subject-id)
+              show-link-subject (when (item-id? link-subject)
                                   (or (let [entity (id->entity subject-id store)
                                             displayed-elements
                                             (semantic-elements entity)]

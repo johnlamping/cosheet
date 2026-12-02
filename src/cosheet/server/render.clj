@@ -322,6 +322,11 @@
 ;;;        object once the user types the name. Other actions behave
 ;;;        similarly.
 
+;;;    :object-reference-id
+;;;        For the dom of a name shown as an object reference, the id
+;;;        of the object being referenced. The do-open actions open
+;;;        that object, rather than the element holding it.
+
 ;;;    :incoming-subject-is
 ;;;        This gives information for how a virtual item should use an
 ;;;        incoming-subject id.

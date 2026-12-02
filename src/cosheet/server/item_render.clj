@@ -691,7 +691,8 @@
                          specification
                          (dissoc :target-item-id :relative-id :render-dom)
                          (assoc :get-action-data
-                                get-pass-through-action-data))]
+                                get-pass-through-action-data
+                                :object-reference-id target-item-id))]
       (assert (> num-names 0))
       (if (= num-names 1)
         (item-component (first names)

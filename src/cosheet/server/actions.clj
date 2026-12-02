@@ -21,6 +21,7 @@
                    Store]]
     [store-utils :refer [find-object-by-name
                          directed-id->content-value
+                         directed-id->subject-value
                          update-directed-id-content-value]]
     [entity :refer [id->entity id->element make-tree-object
                     make-tree-element reverse-id? store-item-id
@@ -698,44 +699,47 @@
                  (= (count column-ids) 1)) ; Don't remove multiple columns.
         (remove-entity-by-id store (first column-ids))))))
 
-;;; TODO: This needs to handle reversed links.
-(defn id-to-examine
-  "Return the id of the item to examine, given the id of the subject.
-  In two cases we want to show the target of the subject, rather than
-  the subject, itself:
+(defn id-to-open
+  "Return the id of the item to open, given the action data, or nil if
+  there is nothing to open. If the user clicked on an object reference,
+  the item is the referenced object. Otherwise, it is the first
+  subject, except that in two cases we want to show the subject of the
+  subject's link, rather than the subject, itself:
      * The subject is an element with nothing but a label.
      * The subject is the current root."
-  [store subject-id session-state]
-  (let [root-id (map-reporter-get-current (:client-state session-state)
-                                          :root-id)
-        target (id->target store subject-id)
-        show-target (when (item-id? target)
-                      (or (let [entity (id->entity subject-id store)
-                                displayed-elements (semantic-elements entity)]
-                            (and (<= (count displayed-elements) 1)
-                                 (every? label-element?
-                                         displayed-elements)))
-                          (= subject-id root-id)))]
-    (if show-target target subject-id)))
+  [store {:keys [subject-ids object-reference-id session-state]}]
+  (or object-reference-id
+      (when-let [subject-id (first subject-ids)]
+        (let [root-id (map-reporter-get-current (:client-state session-state)
+                                                :root-id)
+              link-subject (directed-id->subject-value store subject-id)
+                                  (or (let [entity (id->entity subject-id store)
+                                            displayed-elements
+                                            (semantic-elements entity)]
+                                        (and (<= (count displayed-elements) 1)
+                                             (every? label-element?
+                                                     displayed-elements)))
+                                      (= subject-id root-id)))]
+          (if show-link-subject link-subject subject-id)))))
 
 (defn do-open-in-new-tab
-  "Add a tab that examines the subject, and make it the current tab."
-  [store {:keys [subject-ids session-state]}]
-  (when-let [subject-id (first subject-ids)]
-    (let [[store tab-id] (add-item-tab
-                          store (id-to-examine store subject-id session-state))]
+  "Add a tab that examines the subject, or the object it references,
+  and make it the current tab."
+  [store {:keys [session-state] :as action-data}]
+  (when-let [id (id-to-open store action-data)]
+    (let [[store tab-id] (add-item-tab store id)]
       {:store store
        :root-id tab-id
        :set-url (str (:url-path session-state)
                      "?root=" (id->string tab-id))})))
 
 (defn do-open-in-new-window
-  "Open a new window that examines the subject."
-  [store {:keys [subject-ids session-state]}]
-  (when-let [subject-id (first subject-ids)]
+  "Open a new window that examines the subject, or the object it
+  references."
+  [store action-data]
+  (when-let [id (id-to-open store action-data)]
     {:store store
-     :open (str "?root=" (id->string
-                          (id-to-examine store subject-id session-state)))}))
+     :open (str "?root=" (id->string id))}))
 
 (defn matching-element-ids
   "Given an id and an id that is a template for one of its elements,
@@ -894,7 +898,8 @@
                          spec (:dom-specification @(:component action-data))
                          spec-info (select-keys
                                     spec [:virtual :complete-entity
-                                          :virtual-object-reference-template])
+                                          :virtual-object-reference-template
+                                          :object-reference-id])
                          subject-ids (:subject-ids action-data)
                          new-subjects (and (seq subject-ids)
                                            (not (id-known?

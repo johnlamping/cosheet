@@ -490,6 +490,7 @@
                             :template template
                             :class "object-reference"
                             :relative-id fred-id
+                            :object-reference-id oid
                             :render-dom render-item-DOM-R
                             :get-action-data (pass-AD)}]))
     (is (check (render-object-reference-DOM-R
@@ -499,11 +500,13 @@
                  [:component {:width 1.5
                               :template template
                               :relative-id fred-id
+                              :object-reference-id oid
                               :render-dom render-item-DOM-R
                               :get-action-data (pass-AD)}]
                  [:component {:width 1.5
                               :template template
                               :relative-id friedrich-id
+                              :object-reference-id oid
                               :render-dom render-item-DOM-R
                               :get-action-data (pass-AD)}]])))
     (is (check (render-object-reference-DOM-R spec label-store)
@@ -511,6 +514,7 @@
                             :template template
                             :class "object-reference"
                             :relative-id fred-id
+                            :object-reference-id oid
                             :render-dom render-item-DOM-R
                             :get-action-data (pass-AD)}]))
     (is (check (render-object-reference-DOM-R spec class-store)
@@ -518,6 +522,7 @@
                             :template template
                             :class "object-reference"
                             :relative-id fred-id
+                            :object-reference-id oid
                             :render-dom render-item-DOM-R
                             :get-action-data (pass-AD)}]))))
 
@@ -632,6 +637,7 @@
                             :class "editable element object-reference"
                             :template `(~(make-tree-object [`("" (~name-label))]))
                             :relative-id fred-name-id
+                            :object-reference-id fred-oid
                             :render-dom render-item-DOM-R
                             :recursively-non-editable true
                             :get-action-data (pass-AD)}])))
@@ -672,6 +678,7 @@
                             :template `(~(make-tree-object
                                           [`(~'anything (~name-label))]))
                             :relative-id anonymous-name-id
+                            :object-reference-id anonymous-oid
                             :render-dom render-item-DOM-R
                             :recursively-non-editable true
                             :get-action-data (pass-AD)}])))

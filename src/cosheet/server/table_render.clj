@@ -309,10 +309,10 @@
                                            (set (condition-satisfiers
                                                  entity (:template spec)))
                                            (semantic-elements entity))))))
-                       (virtual-DOM-component
-                        (assoc spec :relative-id :virtual
-                               :class "stack-filler"
-                               :adjacent-query query)))]
+                       [(virtual-DOM-component
+                         (assoc spec :relative-id :virtual
+                                :class "stack-filler"
+                                :adjacent-query query))])]
           (non-label-elements-DOM
            entities (:template spec) false filler :vertical
            non-virtual-spec))))))

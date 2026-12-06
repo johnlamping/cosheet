@@ -238,6 +238,15 @@
 ;;;        specifications, so that cycles of links won't lead to
 ;;;        infinite expansion of objects.
 
+;;;    :abridge
+;;;        If true, the object is shown abridged, with some or all of
+;;;        its elements omitted. The purpose of abridgement is to
+;;;        limit the expansion of nested objects, unles their
+;;;        containing elements have the :transparent marking, saying
+;;;        their content should be fully displayed. So unlike
+;;;        contracted objects, abridged objects can show a few normal
+;;;        elements, as well as virtual elements.
+
 ;;;    :parallel-ids
 ;;;        Sometimes a dom pertains to more ids than its parent does,
 ;;;        like a label dom that wraps several items. In that case,

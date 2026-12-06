@@ -504,7 +504,7 @@ body {
     border-color: var(--object-border-color);
 }
 
-.collapsed-object {
+.abridged-object {
     min-height: 14px;
 }
 
@@ -1163,6 +1163,15 @@ body {
 	margin-right: 6px;
 	border-bottom-width: 1px;
     }
+}
+
+/* A thick line between an object's labels, real or virtual, and a
+   virtual element directly below them. In object-DOM, the virtual
+   element follows an empty div, for the absent names. */
+.label-wrapping-elements.object-type
+  > :has(+ .wrapped-elements > .virtual:first-child,
+         + .wrapped-elements > .vertical-stack > :empty + .virtual) {
+    border-bottom-width: var(--bw);
 }
 
 .batch-stack {

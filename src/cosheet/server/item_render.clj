@@ -66,17 +66,15 @@
 
 (defn item-component
   "Make a component dom to display the given item. The item's id becomes
-  the relative-id, and the render-dom and get-action-data are filled in."
+  the relative-id, and the render-dom and get-action-data are filled in,
+  if the specification doesn't provide them."
   [item specification]
   (assert (not (:relative-id specification))
           (:relative-id specification))
-  (assert (not (:render-dom specification))
-          (:render-dom specification))
-  (make-component (assoc specification
-                         :relative-id (:item-id item)
-                         :render-dom render-item-DOM-R
-                         :get-action-data (or (:get-action-data specification)
-                                              default-get-action-data))))
+  (make-component (merge {:render-dom render-item-DOM-R
+                          :get-action-data default-get-action-data}
+                         specification
+                         {:relative-id (:item-id item)})))
 
 (defn item-minus-excluded-component
   "Make a component dom to display the given item, minus the excluded
@@ -568,8 +566,8 @@
   "Make a dom for a sequence of elements, all of which must not be labels.
   Elements that are names are put first, with their name labels hidden
   but with css class \"name\". The name and non-name elements and the
-  virtual-dom all go in a single stack, so the virtual-dom can expand to
-  fill the available area.
+  additional-doms all go in a single stack, so the additional-doms can
+  expand to fill the available area.
   The non-name elements keep their order, but each maximal run of them
   with the same direction is grouped by label separately. Each group of
   reverse elements is wrapped with an arrow to its left.
@@ -577,8 +575,8 @@
   by it.  If must-show-label is true, show a virtual dom for labels where
   there are none. If, additionally, it is :wide, show them with
   substantial space, if there is significant space available.
-  If virtual-dom is present, append it after the elements' doms."
-  [elements implied-template must-show-label virtual-dom orientation
+  Any additional-doms are appended after the elements' doms."
+  [elements implied-template must-show-label additional-doms orientation
    specification]
   (let [[names non-names] (separate-by name-element? elements)
         names-doms (when (seq names)
@@ -595,7 +593,7 @@
                                (partition-by reverse?
                                              (ordered-entities non-names)))]
     (nest-if-multiple-DOM
-     (concat names-doms non-names-doms (when virtual-dom [virtual-dom]))
+     (concat names-doms non-names-doms additional-doms)
      orientation)))
 
 ;;; This function is only called from outside item-render, typically
@@ -745,26 +743,23 @@
              (all-presumed-interned-in-different-store
               (replace-non-selector-anythings-with-nothing template) nil))))))
 
-(defn render-collapsed-object-DOM-R
-  "Render a dom for an object none of whose elements are to be shown:
-  a div with no sub-doms."
-  [specification store]
-  (cond-> [:div {:class "editable object collapsed-object"}]
-    (:class specification) (add-attributes {:class (:class specification)})))
-
-(defmethod print-method
-  cosheet.server.item_render$render_collapsed_object_DOM_R
-  [v ^java.io.Writer w]
-  (.write w "collapsed-object-DOM"))
+(defn content-rendered-as-reference?
+  "Return true if the element's content, given the element's template,
+  is an object that is shown as a reference: just its name(s). That is
+  the case for label objects and interned objects, and for objects
+  that are displayed as if interned."
+  [element template]
+  (let [contents (content element)]
+    (and (object? contents)
+         (or (label-object? contents)
+             (interned-object? contents)
+             (display-content-object-as-if-interned? template element)))))
 
 (defn element-content-DOM
   "Make dom for the content of an element."
   [element {:keys [immutable template] :as specification}]
   (let [contents (content element)
-        reference-contents (and (object? contents)
-                                (or (interned-object? contents)
-                                    (display-content-object-as-if-interned?
-                                     template element)))
+        reference-contents (content-rendered-as-reference? element template)
         ;; Only directly-editable content is editable here (primitives
         ;; or references).  Entire object contents are not, but their
         ;; parts can be.
@@ -782,27 +777,24 @@
           true
           (do (assert (object? contents))
               (let [object-spec (-> specification
-                                    (assoc :template (content template))
-                                    (into-attributes {:class "object"}))]
-                ;; Show the content expanded, with its elements, only
-                ;; if the element and its content are both selectors,
-                ;; or neither is and the element is transparent and
-                ;; forward. Otherwise, show it collapsed, with none of
-                ;; its elements, not even virtual elements.
-                (if (if (selector? element)
-                      (selector? contents)
-                      (and (not (selector? contents))
-                           (transparent? element)
-                           (not (reverse? element))))
-                  (item-component
-                   contents
-                   (assoc object-spec :element-ids-to-exclude
-                          #{(flip-id-direction (:item-id element))}))
-                  (make-component
-                   (assoc object-spec
-                          :relative-id (:item-id contents)
-                          :render-dom render-collapsed-object-DOM-R
-                          :get-action-data default-get-action-data))))))))
+                                    (assoc :template (content template)
+                                           :element-ids-to-exclude
+                                           #{(flip-id-direction
+                                              (:item-id element))})
+                                    (into-attributes {:class "object"}))
+                    ;; Show the content expanded, with its elements, only
+                    ;; if the element and its content are both selectors,
+                    ;; or neither is and the element is transparent and
+                    ;; forward. Otherwise, show it abridged, with any or
+                    ;; all elements omitted.
+                    unabridged (if (selector? element)
+                                 (selector? contents)
+                                 (and (not (selector? contents))
+                                      (transparent? element)
+                                      (not (reverse? element))))]
+                (item-component contents
+                                (cond-> object-spec
+                                  (not unabridged) (assoc :abridge true))))))))
 
 (defn render-element-content-DOM-R
   "Given an item that represents an element, render a dom for
@@ -874,13 +866,15 @@
         (add-attributes {:class "element"}))))
 
 (defn displayed-semantic-elements
-  "Return the semantic elements of the entity that should be displayed.
-  For a selector, those are only the elements that are also selectors,
-  with a direction matching the one recorded in their :selector."
+  "Return the semantic elements of the entity that should be displayed:
+  all of them except any whose content is a universal object. For a
+  selector, those are only the elements that are also selectors, with
+  a direction matching the one recorded in their :selector."
   [entity]
-  (if (selector? entity)
-    (selector-semantic-elements entity)
-    (semantic-elements entity)))
+  (remove #(universal-object? (content %))
+          (if (selector? entity)
+            (selector-semantic-elements entity)
+            (semantic-elements entity))))
 
 (defn element-DOM
   "Render a dom spec given the immutable entity for an item (which may
@@ -890,7 +884,6 @@
                    element-ids-to-exclude
                    (remove #(element-ids-to-exclude (:item-id %))))
         [labels non-labels] (separate-by label-element? elements)
-        labels (seq (remove #(universal-object? (content %)) labels))
         dom (element-content-labels-and-non-label-elements-DOM
              entity labels non-labels
              (dissoc specification :class))]
@@ -898,53 +891,100 @@
       (:class specification)
       (add-attributes {:class (:class specification)}))))
 
-(defn object-DOM
-  "Render a dom for an object. Shows labels (classes) wrapping names,
-  then other elements."
-  [entity {:keys [template element-ids-to-exclude object-ids-to-contract]
-           :as specification}]
-  (let [entity-id (:item-id entity)
-        contract (contains? object-ids-to-contract entity-id)
-        elements (cond->> (displayed-semantic-elements entity)
-                   element-ids-to-exclude
-                   (remove #(element-ids-to-exclude (:item-id %))))
-        [labels non-labels] (separate-by label-element? elements)
-        ;; When contracting, also hide any label that itself has
-        ;; other elements.
-        labels (seq (cond->> (remove #(universal-object? (content %)) labels)
-                      contract (remove #(seq (semantic-elements %)))))
-        [names others] (separate-by name-element? non-labels)
-        elem-spec (update (transform-specification-for-elements specification)
-                          :object-ids-to-contract (fnil conj #{}) entity-id)
-        ;; The name is shown even when contracting; the other elements
-        ;; are shown only when not contracting. We give the name the
-        ;; "name" class and exclude its name label from what is shown.
-        names-dom (non-label-elements-DOM
-                   names `(~'anything (~name-label))
-                   (boolean (and (not contract) (seq others)))
-                   nil :vertical (assoc elem-spec :class "name"))
-        inner-dom (if contract
-                    names-dom
-                    (let [others-dom
-                          (if (seq others)
-                            (non-label-elements-DOM
-                             others template true nil :vertical elem-spec)
-                            (virtual-DOM-component
-                             (assoc elem-spec :relative-id :virtual)))]
-                      (nest-if-multiple-DOM [names-dom others-dom] :vertical)))
+(defn abridged-object-DOM
+  "Render a dom for an object with some or all of its elements omitted.
+  Show up two elements, and only ones whose content is a primitive or
+  an object shown as a reference, preferring labels. If any element is
+  omitted, the shown ones are followed by a horizontal line and a
+  disclosure triangle. But if all elements are shown, a virtual label
+  is also shown if there are no labels, and a virtual element if there
+  are no non-label elements."
+  [entity {:keys [template element-ids-to-exclude] :as specification}]
+  (let [elements (->> (displayed-semantic-elements entity)
+                      (remove #(contains? element-ids-to-exclude (:item-id %))))
+        elem-spec (transform-specification-for-elements specification)
+        [showable omitted] (separate-by #(or (primitive? (content %))
+                                             (content-rendered-as-reference?
+                                              % (:template elem-spec)))
+                                        elements)
+        [labels non-labels] (separate-by label-element? showable)
+        labels (take 2 (ordered-entities labels))
+        ;; We should be called on objects without names, so there is
+        ;; no need to prefer names; we can use the given order.
+        non-labels (take (- 2 (count labels)) (ordered-entities non-labels))
+        some-omitted (or (seq omitted) (> (count showable) 2))
         labels-spec (transform-specification-for-labels
                      specification :object-type)
-        dom (add-attributes (wrap-with-labels-DOM
-                             (if labels
-                               (label-stack-DOM labels labels-spec)
-                               (virtual-label-DOM-component labels-spec))
-                             :object-type
-                             inner-dom
-                             :vertical)
-                            {:class "object"})]
-    (cond-> dom
-            (:class specification)
-            (add-attributes {:class (:class specification)}))))
+        labels-dom (cond (seq labels) (label-stack-DOM labels labels-spec)
+                         (not some-omitted) (virtual-label-DOM-component
+                                             labels-spec))
+        arrow [:div "\u2500\u25B8"]
+        inner-dom (cond (seq non-labels) (non-label-elements-DOM
+                                          non-labels template true
+                                          (when some-omitted [arrow])
+                                          :vertical elem-spec)
+                        some-omitted arrow
+                        :else (virtual-DOM-component
+                               (assoc elem-spec :relative-id :virtual)))
+        dom (if labels-dom
+              (wrap-with-labels-DOM labels-dom :object-type inner-dom :vertical)
+              inner-dom)]
+    (cond-> [:div {:class "editable object abridged-object"}]
+      dom (conj dom)
+      (:class specification) (add-attributes {:class (:class specification)}))))
+
+(defn object-DOM
+  "Render a dom for an object. Shows labels (classes) wrapping names,
+  then other elements. If the specification has :abridge, shows the
+  abridged dom, instead."
+  [entity {:keys [abridge template element-ids-to-exclude
+                  object-ids-to-contract]
+           :as specification}]
+  (if abridge
+    (abridged-object-DOM entity specification)
+    (let [entity-id (:item-id entity)
+          contract (contains? object-ids-to-contract entity-id)
+          elements (cond->> (displayed-semantic-elements entity)
+                     element-ids-to-exclude
+                     (remove #(element-ids-to-exclude (:item-id %))))
+          [labels non-labels] (separate-by label-element? elements)
+          ;; When contracting, also hide any label that itself has
+          ;; other elements.
+          labels (seq (cond->> labels
+                        contract (remove #(seq (semantic-elements %)))))
+          [names others] (separate-by name-element? non-labels)
+          elem-spec (update (transform-specification-for-elements specification)
+                            :object-ids-to-contract (fnil conj #{}) entity-id)
+          ;; The name is shown even when contracting; the other elements
+          ;; are shown only when not contracting. We give the name the
+          ;; "name" class and exclude its name label from what is shown.
+          names-dom (non-label-elements-DOM
+                     names `(~'anything (~name-label))
+                     (boolean (and (not contract) (seq others)))
+                     nil :vertical (assoc elem-spec :class "name"))
+          inner-dom (if contract
+                      names-dom
+                      (let [others-dom
+                            (if (seq others)
+                              (non-label-elements-DOM
+                               others template true nil :vertical elem-spec)
+                              (virtual-DOM-component
+                               (assoc elem-spec :relative-id :virtual)))]
+                        (nest-if-multiple-DOM [names-dom others-dom]
+                                              :vertical)))
+          labels-spec (transform-specification-for-labels
+                       specification :object-type)
+          dom (add-attributes (wrap-with-labels-DOM
+                               (if labels
+                                 (label-stack-DOM labels labels-spec)
+                                 (virtual-label-DOM-component labels-spec))
+                               :object-type
+                               inner-dom
+                               :vertical)
+                              {:class "object"})]
+      (cond-> dom
+              (:class specification)
+              (add-attributes {:class (:class specification)})))))
 
 (defn render-item-DOM-R
   "Render a dom spec for a store item (which may be an exemplar of a

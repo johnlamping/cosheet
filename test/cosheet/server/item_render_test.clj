@@ -18,6 +18,7 @@
              [store-utils :refer [add-isolated-element add-element add-object
                                   add-universal-objects
                                   add-link-type-object link-type-object
+                                  add-object-type-object
                                   find-object-by-name]]
              [test-utils :refer [check any as-set]])
             (cosheet.server
@@ -558,8 +559,11 @@
                [:component {:width 1.5
                             :template 'anything
                             :relative-id obj-content-id
+                            :element-ids-to-exclude
+                            #{(flip-id-direction plain-id)}
                             :class "object"
-                            :render-dom render-collapsed-object-DOM-R
+                            :abridge true
+                            :render-dom render-item-DOM-R
                             :get-action-data (default-AD)}]))
     ;; Seen in reverse, the transparent element's content is the
     ;; object that the isolated element was added to.
@@ -569,11 +573,67 @@
                               :template 'anything
                               :relative-id (:item-id
                                             (content reverse-element))
+                              :element-ids-to-exclude #{elem-id}
                               :class "object"
-                              :render-dom render-collapsed-object-DOM-R
+                              :abridge true
+                              :render-dom render-item-DOM-R
                               :get-action-data (default-AD)}])))
-    (is (check (render-collapsed-object-DOM-R {:class "object"} store)
-               [:div {:class "editable object collapsed-object"}]))))
+    ;; The object's primitive element is shown, with a virtual label,
+    ;; but its reverse elements are omitted, so the arrow follows.
+    (is (check (abridged-object-DOM (id->object obj-content-id store)
+                                    {:width 1.5 :class "object"})
+               [:div {:class "editable object abridged-object"}
+                [:div {:class "vertical-stack"}
+                 [:div {:class
+                        "horizontal-labels-element virtual-wrapper narrow"}
+                  [:component {:width 1.5
+                               :template virtual-label-template
+                               :virtual-object-reference-template
+                               label-object-template
+                               :relative-id [x-id :virtual-label]
+                               :parallel-ids [x-id]
+                               :get-action-data [(comp-AD)
+                                                 [(parallel-AD) (item-AD)]
+                                                 (virt-AD)]
+                               :virtual true
+                               :render-dom (virt-DOM)
+                               :position :after
+                               :class "link-type"}]
+                  [:component {:width 1.5
+                               :template 'anything
+                               :complete-entity true
+                               :relative-id x-id
+                               :render-dom render-item-DOM-R
+                               :get-action-data (default-AD)}]]
+                 [:div "\u2500\u25B8"]]]))))
+
+(deftest abridged-object-DOM-test
+  ;; Two labels take both slots, so the object's other element is
+  ;; omitted, and the labels wrap just the arrow.
+  (let [s0 (add-universal-objects (new-element-store))
+        [s1 kind-oid] (add-object-type-object s0 "Kind")
+        [s2 sort-oid] (add-object-type-object s1 "Sort")
+        [s3 obj-id] (get-new-object-id s2)
+        [s4 kind-id] (add-element s3 obj-id `(~(id->object kind-oid nil)
+                                              (~o1 :order)))
+        [s5 sort-id] (add-element s4 obj-id `(~(id->object sort-oid nil)
+                                              (~o2 :order)))
+        [store _] (add-element s5 obj-id "x")
+        label-spec {:width 1.5
+                    :template (list object-type-label-object-template)
+                    :complete-entity true
+                    :class "object-type"
+                    :render-dom render-item-DOM-R
+                    :get-action-data (default-AD)}]
+    (is (check (abridged-object-DOM (id->object obj-id store)
+                                    {:width 1.5 :class "object"})
+               [:div {:class "editable object abridged-object"}
+                [:div {:class "label-wrapping-elements object-type"}
+                 [:div {:class "vertical-stack"}
+                  [:component (assoc label-spec :relative-id kind-id)]
+                  [:component (assoc label-spec :relative-id sort-id)]]
+                 [:div {:class "wrapped-elements"}
+                  [:div "\u2500\u25B8"]]]]))))
 
 (deftest element-primitive-content-DOM-test
   ;; An 'anything content gets the placeholder class, and a label

@@ -61,7 +61,7 @@
                      selector? ordered-semantic-to-tree
                      object-semantic-to-tree]]
     [render-utils :refer [final-template]]
-    [order-utils :refer [order-element-for-item]])))
+    [order-utils :refer [order-element-for-item ordered-entities]])))
 
 ;;; TODO: Validate the data coming in, so mistakes won't cause us to
 ;;; crash.
@@ -86,6 +86,17 @@
   [store client-id store-ids]
   (assoc-in store [:ephemeral-data :following-selection-by-ids]
             [client-id store-ids]))
+
+(defn- text->value
+  "Return the value that text typed by the user stands for. A blank
+  stands for 'anything, which update-change-content makes 'nothing for
+  a non-selector; to actually set the empty string, the user types two
+  quotation marks. Other text is parsed as a number if possible."
+  [text]
+  (let [text (clojure.string/trim text)]
+    (cond (= text "") 'anything
+          (= text "\"\"") ""
+          :else (parse-string-as-number text))))
 
 (defn current-content-matches-from?
   "Return true if the store's content for the id matches the from value
@@ -134,51 +145,68 @@
      ;; The client shows the empty string as a pair of double quotes.
      (and (= from "\"\"") (= current-content "")))))
 
-(defn- object-template-holding-text
-  "Return an object template that holds the text as content. The
+(defn best-element-to-hold-value
+  "Return the best element of the object to hold the given value, while
+  keeping the object satisfying any positive queries it already
+  satisfied, and avoiding introducing seemingly extraneous connection
+  between the value and existing sub-elements."
+  [object value]
+  (let [;; Only consider forward semantic elements that are not labels.
+        candidates (filter #(and (semantic-element? %)
+                                 (not (label-element? %)))
+                           (forward-elements object))
+        holding-value (filter #(= (content %) value) candidates)
+        holding-blank (filter #(#{'anything 'nothing} (content %))
+                              candidates)]
+    (cond
+      ;; We already have an element holding the value.
+      (seq holding-value) (first (ordered-entities holding-value))
+      ;; We have exactly one candidate with a blank value.
+      (empty? (rest holding-blank)) (first holding-blank)
+      ;; Pick a candidate with a blank value and no sub-elements.
+      :else (first (filter #(empty? (semantic-elements %))
+                           (ordered-entities holding-blank))))))
+
+(defn- object-template-holding-value
+  "Return an object template that holds the value as content. The
   template's object is used, or an empty object if the template allows
-  anything. The text goes in the first forward element whose content
-  is 'anything, or, if there is none, in a new forward element with no
-  label."
-  [template text]
+  anything. The value goes in the element chosen by
+  best-element-to-hold-value, or, if there is none, in a new forward
+  element with no label."
+  [template value]
   (let [object-template (cond-> (final-template template) element? content)
         object-template (if (object? object-template)
                           object-template
-                          (make-tree-object []))
-        anything-element (first (filter #(= (content %) 'anything)
-                                        (forward-elements object-template)))]
-    (if anything-element
+                          (do (assert #{'anything 'nothing} object-template)
+                              (make-tree-object [])))
+        slot (best-element-to-hold-value object-template value)]
+    (if slot
       (make-tree-object (replace-first
-                         #{anything-element}
-                         (make-tree-element
-                          text (all-elements anything-element))
+                         #{slot}
+                         (make-tree-element value (all-elements slot))
                          (all-elements object-template)))
-      (add-elements-to-entity object-template [text]))))
+      (add-elements-to-entity object-template [value]))))
 
 (defn update-change-content
-  "Set the content to to. An empty string becomes 'anything for a
-  selector, and 'nothing otherwise; to actually set the empty string,
-  the user types two quotation marks. A reverse element can't hold any
-  other primitive, so for one, an object matching the template is made
-  to hold the primitive, as described in object-template-holding-text.
-  A forward element loses its transparency if its new content no
-  longer permits it."
+  "Set the content to to. 'anything becomes 'nothing for a non-selector.
+  A reverse element can't hold any other primitive, so for one, an
+  object matching the template is made to hold the primitive, as
+  described in object-template-holding-value. A forward element loses
+  its transparency if its new content no longer permits it."
   ([store id to]
    (update-change-content store id to nil))
   ([store id to template]
-   (let [to (cond (= to "") (if (selector? (id->entity id store))
-                              'anything
-                              'nothing)
-                  (= to "\"\"") ""
-                  :else to)
+   (let [to (if (and (= to 'anything)
+                     (not (selector? (id->entity id store))))
+              'nothing
+              to)
          modified (if (and (reverse-id? id)
                            (not (or (object-id? to)
                                     (#{'anything 'nothing} to))))
                     (first (adjust-flavors-and-create-entity
-                            (object-template-holding-text template to)
+                            (object-template-holding-value template to)
                             id id :after false store))
-                    (cond-> (update-directed-id-content-value
-                             store id (parse-string-as-number to))
+                    (cond-> (update-directed-id-content-value store id to)
                       (not (reverse-id? id))
                       (remove-stale-transparency id)))]
      (abandon-problem-changes store modified id))))
@@ -229,12 +257,13 @@
                                  store-with-object subject-ids)]
     [store-with-replacements [object-id]]))
 
-(defn change-object-reference-by-name
-  "Set the content of a place that holds a named object so it holds an
-  object with a different name. If the name is generic, each subject
-  gets a new object with that name, marked as a selector when the
-  subject is. Otherwise, get or make an object with the name, and swap
-  it in. Return nil if no subject was changed."
+(defn set-object-reference-content
+  "Handle the special case of set-content when the value goes into a
+  place that must hold a named object. So the new content has to be an
+  object whose name matches the to value. If the name is generic, each
+  subject gets a new object with that name, marked as a selector when
+  the subject is. Otherwise, get or make an object with the name, and
+  swap it in. Return nil if no subject was changed."
   [store {:keys [subject-ids template virtual-object-reference-template
                  client-id to]}]
   (let [object-template (or
@@ -263,6 +292,36 @@
        (keep #(first (target-label->ids new-store % name-label-id))
              object-ids)))))
 
+(defn set-content-in-new-object
+  "For each subject, which must be an element whose content is an
+  object, put the value into that object: into the element chosen by
+  best-element-to-hold-value, if there is one, and otherwise into a new
+  unlabeled element after the object's other elements. Select the
+  elements that got the content."
+  [store subject-ids client-id value]
+  (let [[ids store]
+        (threaded-map
+         (fn [subject-id store]
+           (let [subject (id->entity subject-id store)
+                 object (content subject)
+                 _ (assert (and (element? subject) (object? object)) subject)
+                 slot (best-element-to-hold-value object value)]
+             (if slot
+               [(:item-id slot)
+                (update-change-content store (:item-id slot) value)]
+               (let [elements (ordered-entities
+                               (filter semantic-element?
+                                       (forward-elements object)))
+                     adjacent-id (if (seq elements)
+                                   (:item-id (last elements))
+                                   (:item-id object))
+                     [store [id]] (create-possible-selector-entities
+                                   value [(:item-id object)] [adjacent-id]
+                                   :after false store)]
+                 [id store]))))
+         subject-ids store)]
+    (add-following-selection-by-ids store client-id ids)))
+
 (defn named-object-expected?
   "Return true if the specification calls for a named object: either it
   has a :virtual-object-reference-template, or its :template is a
@@ -274,6 +333,16 @@
             (and (element? template)
                  (named-object? (content template)))))))
 
+(defn virtual-object-created?
+  "Return true if the action is on a virtual item whose template is an
+  element with an object as its content, so that the item was just
+  created holding a new object."
+  [{:keys [virtual template]}]
+  (and virtual
+       (let [template (final-template template)]
+         (and (element? template)
+              (object? (content template))))))
+
 (declare do-delete)
 
 (defn do-set-content
@@ -284,57 +353,60 @@
              (not (equivalent-primitives? from to))
              (every? #(current-content-matches-from? store % from)
                      subject-ids))
-    (cond
-      ;; Blanking a non-selector that holds a label object means the
-      ;; same thing as deleting it.
-      (and (= (clojure.string/trim to) "")
-           (every? (fn [id]
-                     (let [subject (id->entity id store)]
-                       (and (not (selector? subject))
-                            (label-object? (content subject)))))
-                   subject-ids))
-      (do-delete store arguments)
-      (named-object-expected? arguments)
-      (change-object-reference-by-name store arguments)
-      :else
-      (let [to (parse-string-as-number (clojure.string/trim to))
-            ;; If we are changing the name of a single object, find
-            ;; any existing object that already has that name, to
-            ;; merge with afterwards.
-            renamed-object-id (let [subject-id (first subject-ids)]
-                                (when (and (= (count subject-ids) 1)
-                                           (not (reverse-id? subject-id)))
-                                  (let [target-id (id->target store subject-id)
-                                        element (id->entity subject-id store)]
-                                    (when (and (object-id? target-id)
-                                               (name-element? element))
-                                      target-id))))
-            donor-id (when renamed-object-id
-                       (object-to-merge-into-renamed
-                        store renamed-object-id to))
-            _ (println "Setting" (count subject-ids) "items from" from "to"
-                       (if (object-id? to)
-                         (object-semantic-to-tree (id->entity to store))
-                         to))
-            store (reduce
-                   (fn [store id]
-                     (update-change-content store id to template))
-                   store subject-ids)
-            ;; Merge the renamed object with the object that already had
-            ;; its new name, if the rename took effect.
-            store (cond-> store
-                    (and donor-id (interned-object?
-                                   (id->entity renamed-object-id store)))
-                    (merge-objects renamed-object-id donor-id))
-            ;; If the rename made the object uniquely identified, it
-            ;; can no longer be a selector, and the links holding it
-            ;; can no longer be transparent.
-            store (cond-> store
-                    renamed-object-id
-                    (update-flavors-for-becoming-named renamed-object-id))]
-        ;; We might have set the content on a virtual item.
-        ;; This will make sure any newly created item is selected.
-        (add-following-selection-by-ids store client-id subject-ids)))))
+    (let [value (text->value to)]
+      (cond
+        ;; Blanking a non-selector that holds a label object means the
+        ;; same thing as deleting it.
+        (and (= value 'anything)
+             (every? (fn [id]
+                       (let [subject (id->entity id store)]
+                         (and (not (selector? subject))
+                              (label-object? (content subject)))))
+                     subject-ids))
+        (do-delete store arguments)
+        (named-object-expected? arguments)
+        (set-object-reference-content store arguments)
+        (virtual-object-created? arguments)
+        (set-content-in-new-object store subject-ids client-id value)
+        :else
+        (let [;; If we are changing the name of a single object, find
+              ;; any existing object that already has that name, to
+              ;; merge with afterwards.
+              renamed-object-id
+              (let [subject-id (first subject-ids)]
+                (when (and (= (count subject-ids) 1)
+                           (not (reverse-id? subject-id)))
+                  (let [target-id (id->target store subject-id)
+                        element (id->entity subject-id store)]
+                    (when (and (object-id? target-id)
+                               (name-element? element))
+                      target-id))))
+              donor-id (when renamed-object-id
+                         (object-to-merge-into-renamed
+                          store renamed-object-id value))
+              _ (println "Setting" (count subject-ids) "items from" from "to"
+                         (if (object-id? value)
+                           (object-semantic-to-tree (id->entity value store))
+                           value))
+              store (reduce
+                     (fn [store id]
+                       (update-change-content store id value template))
+                     store subject-ids)
+              ;; Merge the renamed object with the object that already had
+              ;; its new name, if the rename took effect.
+              store (cond-> store
+                      (and donor-id (interned-object?
+                                     (id->entity renamed-object-id store)))
+                      (merge-objects renamed-object-id donor-id))
+              ;; If the rename made the object uniquely identified, it
+              ;; can no longer be a selector, and the links holding it
+              ;; can no longer be transparent.
+              store (cond-> store
+                      renamed-object-id
+                      (update-flavors-for-becoming-named renamed-object-id))]
+          ;; We might have set the content on a virtual item.
+          ;; This will make sure any newly created item is selected.
+          (add-following-selection-by-ids store client-id subject-ids))))))
 
 (defn do-add-twin
   [store {:keys [subject-ids template virtual session-state client-id]
@@ -640,7 +712,8 @@
                       (fn [id] (some #{(directed-id->content-value store id)}
                                      subject-ids))
                       (first past-subject-ids))
-          store (reduce (fn [store id] (update-change-content store id ""))
+          store (reduce (fn [store id]
+                          (update-change-content store id 'anything))
                         store holder-ids)]
       (reduce (fn [store id]
                 (cond-> store
@@ -679,7 +752,7 @@
     ;; and we'll be in the first case.
     :else
     (reduce (fn [store id]
-              (update-change-content store id ""))
+              (update-change-content store id 'anything))
             store subject-ids)))
 
 (defn do-delete-row

@@ -49,6 +49,7 @@
              [order-utils :refer [ordered-entities]]
              [server-test-setup :refer [add-order-elements]]
              [model-utils :refer [label-object-template
+                                  create-possible-selector-entities
                                   update-add-object-with-order
                                   update-add-element-with-order-and-ephemeral
                                   tab-query tab-topic
@@ -217,21 +218,23 @@
                                      :session-state session-state})
           object (content (id->element reverse-id new-store))]
       (is (entity/object? object))
-      (is (= (count (matching-elements "Fred" object)) 1))
-      (is (= (count (semantic-elements object)) 2)))
+      (is (check (entity->canonical-semantic object)
+                 (canonicalize (make-tree-object ["Fred" `(~joe)]))))
+      (is (check (:ephemeral-data new-store)
+                 {:following-selection-by-ids [nil [reverse-id]]})))
     ;; With a template whose object has an element that allows
     ;; anything, that element gets the text.
     (let [new-store (do-set-content
                      empty-reverse-link-store
                      {:subject-ids [reverse-id]
-                      :from "" :to "Fred"
+                      :from "" :to "42"
                       :template (list (make-tree-object
                                        [`(~'anything (~age-label)) "x"]))
                       :session-state session-state})
           object (content (id->element reverse-id new-store))]
-      (is (= (count (matching-elements `("Fred" (~age-label)) object)) 1))
-      (is (= (count (matching-elements "x" object)) 1))
-      (is (= (count (semantic-elements object)) 3)))
+      (is (check (entity->canonical-semantic object)
+                 (canonicalize (make-tree-object
+                                [`(42 (~age-label)) "x" `(~joe)])))))
     ;; With a template whose object has no such element, a new
     ;; unlabeled element gets the text.
     (let [new-store (do-set-content
@@ -241,9 +244,75 @@
                       :template (list (make-tree-object ["x"]))
                       :session-state session-state})
           object (content (id->element reverse-id new-store))]
-      (is (= (count (matching-elements "Fred" object)) 1))
-      (is (= (count (matching-elements "x" object)) 1))
-      (is (= (count (semantic-elements object)) 3))))
+      (is (check (entity->canonical-semantic object)
+                 (canonicalize (make-tree-object ["Fred" "x" `(~joe)]))))))
+  ;; Text set into a virtual element that was just created holding a
+  ;; new object goes into the object, rather than replacing it.
+  (let [joe-link (make-tree-element joe [] :reverse)
+        set-in-new-object
+        (fn [object-template to]
+          (let [template (list object-template)
+                [s1 [elem-id]] (create-possible-selector-entities
+                                template [joe-id] [joe-id] :after false store)
+                new-store (do-set-content s1 {:subject-ids [elem-id]
+                                              :from "" :to to
+                                              :virtual true
+                                              :template template
+                                              :session-state session-state})]
+            [(content (id->element elem-id new-store)) new-store]))
+        selected-ids (fn [new-store]
+                       (let [[client-id select-ids]
+                             (get-in new-store [:ephemeral-data
+                                                :following-selection-by-ids])]
+                         select-ids))]
+    ;; The only empty slot gets the text, even though it has a label,
+    ;; and is selected.
+    (let [[object new-store] (set-in-new-object
+                              (make-tree-object
+                               [`(~'anything (~age-label)) "x"])
+                              "42")
+          slot (first (matching-elements `(42 (~age-label)) object))]
+      (is (entity/object? object))
+      (is (check (entity->canonical-semantic object)
+                 (canonicalize (make-tree-object
+                                [`(42 (~age-label)) "x" joe-link]))))
+      (is (check (selected-ids new-store) [(:item-id slot)])))
+    ;; With no empty slot, a new unlabeled element gets the text, and
+    ;; is selected.
+    (let [[object new-store] (set-in-new-object (make-tree-object ["x"])
+                                                "42")
+          new-element (first (matching-elements 42 object))]
+      (is (entity/object? object))
+      (is (check (entity->canonical-semantic object)
+                 (canonicalize (make-tree-object [42 "x" joe-link]))))
+      (is (check (selected-ids new-store) [(:item-id new-element)])))
+    ;; With several empty slots, the one with no elements of its own
+    ;; gets the text.
+    (let [[object] (set-in-new-object
+                    (make-tree-object [`(~'anything (~age-label)) 'anything])
+                    "42")]
+      (is (check (entity->canonical-semantic object)
+                 (canonicalize (make-tree-object
+                                [`(~'nothing (~age-label)) 42 joe-link])))))
+    ;; An element already holding the text is chosen over an empty
+    ;; slot, so nothing changes, but that element is selected.
+    (let [[object new-store] (set-in-new-object
+                              (make-tree-object [42 'anything]) "42")
+          holder (first (matching-elements 42 object))]
+      (is (check (entity->canonical-semantic object)
+                 (canonicalize (make-tree-object [42 'nothing joe-link]))))
+      (is (check (selected-ids new-store) [(:item-id holder)])))
+    ;; The text is parsed as a number before being compared.
+    (let [[object] (set-in-new-object (make-tree-object [47 'anything])
+                                      " 47 ")]
+      (is (check (entity->canonical-semantic object)
+                 (canonicalize (make-tree-object [47 'nothing joe-link])))))
+    ;; Two quotation marks stand for the empty string, which an
+    ;; element already holds.
+    (let [[object] (set-in-new-object (make-tree-object ["" 'anything])
+                                      "\"\"")]
+      (is (check (entity->canonical-semantic object)
+                 (canonicalize (make-tree-object ["" 'nothing joe-link]))))))
   ;; Test doing nothing when the old doesn't match.
   (let [new-store (do-set-content store
                                   {:subject-ids [(:item-id joe-age)]
@@ -357,11 +426,11 @@
       (is (not (transparent? (id->entity holder-id renamed))))
       (is (not (transparent? (id->entity other-holder-id renamed)))))))
 
-(deftest change-object-reference-by-name-test
+(deftest set-object-reference-content-test
   (let [header-id (first header-ids)
         bare-template (list (make-tree-object `(("" (~name-label)))))
         run (fn [subject-ids to]
-              (change-object-reference-by-name
+              (set-object-reference-content
                store {:subject-ids subject-ids :template bare-template
                       :from "" :to to}))]
     ;; A generic name on a selector makes a selector object, with a
@@ -394,7 +463,7 @@
     ;; has, gives the object only the name that was set.
     (let [label-id (:item-id joe-age-label)
           template (list (make-tree-object `((~'anything (~name-label)))))
-          new-store (change-object-reference-by-name
+          new-store (set-object-reference-content
                      store {:subject-ids [label-id] :template template
                             :from "" :to "Fred"})
           names (label->elements (content (id->entity label-id new-store))

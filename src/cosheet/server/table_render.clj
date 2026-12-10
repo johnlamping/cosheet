@@ -520,7 +520,7 @@
     ;; Render the table only if the table information has been filled in.
     (if (not (and row-condition-id column-headers-id))
       [:div {}]
-      (let-R [ ;; We make reporters that will update when the
+      (let-R [;; We make reporters that will update when the
               ;; values of the items defined by row-condition-id and
               ;; column-headers-id change. But the reporters treat the
               ;; ids as constants, so the reporters will only
@@ -531,12 +531,12 @@
                                    row-condition-id store))
               column-headers (id->updating-entity-R
                               column-headers-id store)
-              ;; A change inside the object a column header holds,
-              ;; like a new name, is notified to the header element,
-              ;; but not to column-headers, so the semantic elements
-              ;; of column-headers would go stale. Each header needs
-              ;; its own updating reporter, one that also follows
-              ;; changes inside its selector sub-objects.
+              ;; A change inside the object a column header holds
+              ;; doesn't propagate all the way to column-headers. So
+              ;; to keep the semantic elements of column-headers
+              ;; fresh, each header gets its own updating reporter,
+              ;; one that also follows changes inside its selector
+              ;; sub-objects.
               column-header-entities
               (seq-R (map (fn [header]
                             (updating-selector-immutable

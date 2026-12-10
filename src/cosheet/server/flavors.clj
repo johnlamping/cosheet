@@ -11,10 +11,12 @@
                     make-tree-object-copying-id add-elements-to-entity
                     make-conflux-tree-object conflux-tree-object-id
                     conflux-tree-object? non-conflux-tree-object?
+                    conflux-uninterned-object?
                     convert-unneeded-conflux-tree-objects
                     identity-post-fn threaded-traverse
                     repetition-avoiding-threaded-traverse
-                    mutable-entity? store-item-id in-different-store]]
+                    mutable-entity? store-item-id in-different-store
+                    stored-entity?]]
     [store :refer [id-known?]]
     [query :refer [make-not-query make-variable-query special-form?
                    variable-query? variable-name variable-qualifier
@@ -107,30 +109,24 @@
   not expanded; they appear as references. elements-fn is called on
   each entity to obtain its semantic elements and their order."
   [entity elements-fn]
-  (letfn [(pre-fn [_ e _ conflux-seen]
-            (cond (conflux-tree-object? e)
-                  ;; We rely on the the non-repetition wrapper of our
-                  ;; pre-fun to turn non-interned objects into
-                  ;; tree-objects.
-                  [(make-conflux-tree-object
-                    (conflux-tree-object-id e) (elements-fn e))
-                   true]
-                  
-                  (non-conflux-tree-object? e)
+  (letfn [(pre-fn [_ e _ conflux-tree-possible]
+            (cond (and (object? e) (not (presumed-interned-object? e)))
                   [(make-tree-object (elements-fn e))
-                   conflux-seen]
+                   ;; The traversal may have made a conflux-tree-object.
+                   true]
                   
                   (element? e)
                   [(make-tree-element
                     (content e) (elements-fn e) (entity-direction e))
-                   conflux-seen]
+                   conflux-tree-possible]
                   
                   :else
-                  [e conflux-seen]))]
-    (let [[tree conflux-seen] (repetition-avoiding-threaded-traverse
-                               entity pre-fn identity-post-fn false)]
+                  [e conflux-tree-possible]))]
+    (let [[tree conflux-tree-possible]
+          (repetition-avoiding-threaded-traverse
+           entity pre-fn identity-post-fn false)]
       (cond-> tree
-        conflux-seen convert-unneeded-conflux-tree-objects))))
+        conflux-tree-possible convert-unneeded-conflux-tree-objects))))
 
 (defn semantic-to-tree
   "Given an immutable entity, make a list representation of the
@@ -288,6 +284,25 @@
    nil
    []))
 
+(defn selector-non-interned-sub-objects
+  "Return the non-interned objects that are reachable from the
+  starting-entity it via selectors. Don't include the starting-entity"
+  [starting-entity]
+  (repetition-avoiding-threaded-traverse
+   starting-entity
+   (fn [_ entity _ objects]
+     (cond (not (selector? entity))
+           [:entity/omit objects]
+           (and (stored-entity? entity)
+                (object? entity)
+                (not (interned-object? entity))
+                (not= entity starting-entity))
+           [entity (conj objects entity)]
+           :else
+           [entity objects]))
+   nil
+   []))
+
 (defn updating-selector-immutable
   "Return a reporter whose value is an immutable version of the mutable
   entity, like updating-immutable, but that also updates on a change
@@ -297,17 +312,10 @@
   (if (mutable-entity? entity)
     (let [{:keys [item-id store]} entity
           id (store-item-id item-id)
-          ;; selector-sub-entities replaces the objects it finds by
-          ;; tree copies, so the objects, with their ids, have to be
-          ;; found as the contents of the stored elements it returns.
           categories-fn (fn [immutable-store]
                           (cons id (when (id-known? immutable-store id)
                                      (->> (id->entity item-id immutable-store)
-                                          selector-sub-entities
-                                          (filter element?)
-                                          (map content)
-                                          (filter #(and (object? %)
-                                                        (selector? %)))
+                                          selector-non-interned-sub-objects
                                           (map :item-id)))))]
       (let-R [immutable-store (category-change-R categories-fn store)]
         (in-different-store entity immutable-store)))

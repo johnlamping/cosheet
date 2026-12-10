@@ -956,11 +956,12 @@
       been seen, it returns :entity/omit so the element is dropped;
       the element will be traversed in the other direction.
     - For a non-presumed-interned object, it looks to see if its key
-      has already been assigned a conflux id. If not, it assigns a key
-      and makes a conflux-tree-object with that key and all the
-      elements of the original object. If there already was an id, it
-      makes a conflux-tree-object that id, but no elements, so there
-      will be nothing for the traversal to descend further into.
+      has already been assigned a conflux id. If not, it assigns one,
+      calls user-pre-fn on the original object, and makes a
+      conflux-tree-object with that id and the elements of the
+      object user-pre-fn returned. If there already was an id, it
+      makes a conflux-tree-object with that id, but no elements, so
+      there will be nothing for the traversal to descend further into.
   It intervenes before calling user-pre-fn, so that that function will
   never be called with something that should be avoided."
   [user-pre-fn]
@@ -976,18 +977,27 @@
 
       (conflux-uninterned-object? entity)
       ;; Record the encounter and substitute a conflux-tree-object
-      ;; whose id is the value record-encounter assigned, carrying the
-      ;; original entity's elements on first encounter and no elements
-      ;; on subsequent encounters (so the traversal will not descend
-      ;; into the object's elements again).
+      ;; whose id is the value record-encounter assigned. On the first
+      ;; encounter, user-pre-fn sees the original object, and the
+      ;; substitute carries the elements of the object it returns. On
+      ;; subsequent encounters, the substitute has no elements (so the
+      ;; traversal will not descend into the object's elements again).
       (let [orig-had-key? (contains? seen (entity-key entity))
             new-seen (record-encounter seen entity)
-            new-tree (make-conflux-tree-object
-                      (get new-seen (entity-key entity))
-                      (if orig-had-key? [] (all-elements entity)))]
-        (call-user-fn-adding-seen
-         new-seen user-pre-fn parent-entity new-tree
-         parent-user-data user-data))
+            id (get new-seen (entity-key entity))]
+        (if orig-had-key?
+          (call-user-fn-adding-seen
+           new-seen user-pre-fn parent-entity (make-conflux-tree-object id [])
+           parent-user-data user-data)
+          (let [[revised wrapped-data]
+                (call-user-fn-adding-seen
+                 new-seen user-pre-fn parent-entity entity
+                 parent-user-data user-data)]
+            [(if (and (object? revised)
+                      (not (presumed-interned-object? revised)))
+               (make-conflux-tree-object id (all-elements revised))
+               revised)
+             wrapped-data])))
 
       :else
       (call-user-fn-adding-seen

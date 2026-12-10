@@ -233,7 +233,7 @@
    The function should return the new content for the atom, which may
   contain a temporary field, :further-actions with a list of actions
   of the form [function argument ... argument], which will be run
-  immediately after the swap."
+  immediately after the swap, and before swap-and-act! returns."
   [atom f]
   (let [actions (swap-control-return!
                  atom

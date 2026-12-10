@@ -13,10 +13,14 @@
                     conflux-tree-object? non-conflux-tree-object?
                     convert-unneeded-conflux-tree-objects
                     identity-post-fn threaded-traverse
-                    repetition-avoiding-threaded-traverse]]
+                    repetition-avoiding-threaded-traverse
+                    mutable-entity? store-item-id in-different-store]]
+    [store :refer [id-known?]]
     [query :refer [make-not-query make-variable-query special-form?
                    variable-query? variable-name variable-qualifier
-                   variable-reference]])
+                   variable-reference]]
+    [category-change-calculator :refer [category-change-R]]
+    [reporter-macros :refer [let-R]])
    (cosheet.server
     [order-utils :refer [ordered-entities]])))
 
@@ -284,10 +288,35 @@
    nil
    []))
 
+(defn updating-selector-immutable
+  "Return a reporter whose value is an immutable version of the mutable
+  entity, like updating-immutable, but that also updates on a change
+  inside any of the entity's selector sub-objects, since those can
+  change its selector semantics."
+  [entity]
+  (if (mutable-entity? entity)
+    (let [{:keys [item-id store]} entity
+          id (store-item-id item-id)
+          ;; selector-sub-entities replaces the objects it finds by
+          ;; tree copies, so the objects, with their ids, have to be
+          ;; found as the contents of the stored elements it returns.
+          categories-fn (fn [immutable-store]
+                          (cons id (when (id-known? immutable-store id)
+                                     (->> (id->entity item-id immutable-store)
+                                          selector-sub-entities
+                                          (filter element?)
+                                          (map content)
+                                          (filter #(and (object? %)
+                                                        (selector? %)))
+                                          (map :item-id)))))]
+      (let-R [immutable-store (category-change-R categories-fn store)]
+        (in-different-store entity immutable-store)))
+    entity))
+
 (defn selector-semantic-to-tree
-  "Like semantic-to-tree, but only includes entities that selectors. If
-  an object that isn't a selector is encountered as a content, it will
-  appear in the tree, but with no elements."
+  "Like semantic-to-tree, but only includes entities that are
+  selectors. If an object that isn't a selector is encountered as a
+  content, it will appear in the tree, but with no elements."
   [immutable-entity]
   (internal-semantic-to-tree immutable-entity
                              (fn [entity]

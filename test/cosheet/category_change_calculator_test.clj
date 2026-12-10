@@ -35,3 +35,34 @@
     (is (= (reporter-value-or-invalid r1) 1))
     (unrequest r1)
     (is (not (reporter-valid? r1)))))
+
+(deftest category-change-calculator-categories-fn-test
+  ;; The categories of interest are given by the value itself.
+  (let [cd (make-calculator-data (make-priority-task-queue 0))
+        r (make-reporter :name :r :value 1)
+        r1 (category-change-R (fn [value] [value]) r)]
+    (request r1 cd)
+    (compute cd)
+    (is (= (reporter-value-or-invalid r1) 1))
+    (is (= (:categories (reporter-data r1)) #{1}))
+    ;; A change in a category we don't care about is not seen.
+    (change-value! r (fn [v] [2 :change [3]]))
+    (compute cd)
+    (is (= (reporter-value-or-invalid r1) 1))
+    ;; A change in a category we do care about is seen, and the
+    ;; categories follow the new value.
+    (change-value! r (fn [v] [3 :change [1]]))
+    (compute cd)
+    (is (= (reporter-value-or-invalid r1) 3))
+    (is (= (:categories (reporter-data r1)) #{3}))
+    ;; The old category is no longer of interest.
+    (change-value! r (fn [v] [4 :change [1]]))
+    (compute cd)
+    (is (= (reporter-value-or-invalid r1) 3))
+    ;; The new one is.
+    (change-value! r (fn [v] [5 :change [3]]))
+    (compute cd)
+    (is (= (reporter-value-or-invalid r1) 5))
+    (is (= (:categories (reporter-data r1)) #{5}))
+    (unrequest r1)
+    (is (not (reporter-valid? r1)))))

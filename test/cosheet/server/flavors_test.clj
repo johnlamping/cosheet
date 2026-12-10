@@ -6,9 +6,11 @@
                                      make-conflux-tree-object make-tree-id
                                      id->object id->entity to-tree
                                      content all-elements
-                                     label->elements label->content]]
+                                     label->elements label->content
+                                     updating-immutable]]
                      [store :refer [new-element-store make-item-id
-                                    name-label-id add-link]]
+                                    name-label-id add-link
+                                    new-mutable-store store-update!]]
                      [store-utils :refer [add-element add-object
                                           add-isolated-element
                                           add-universal-objects
@@ -18,6 +20,7 @@
                                     make-not-query make-variable-query
                                     variable-name]]
                      entity-impl
+                     mutable-store-impl
                      [reporter :refer [reporter-value-or-invalid]]
                      [calculator :refer [request compute make-calculator-data]]
                      [task-queue :refer [make-priority-task-queue]]
@@ -180,6 +183,40 @@
     ;; The named "y" object is interned, so it is not expanded.
     (is (check (canonicalize (selector-semantic-to-tree object))
                (canonicalize (make-tree-object ["x" `(~y-object)]))))))
+
+(deftest updating-selector-immutable-test
+  ;; A selector object holds an element whose content is a selector
+  ;; object. A change inside the inner object is seen by
+  ;; updating-selector-immutable, but not by updating-immutable.
+  (let [inner (make-tree-object [`("x" (~o1 :order))])
+        [s1 outer-id] (add-object (new-element-store)
+                                  (mark-template-as-selector
+                                   (make-tree-object [`(~inner (~o2 :order))])))
+        inner-id (:item-id (content (first (semantic-elements
+                                            (id->object outer-id s1)))))
+        ms (new-mutable-store s1)
+        cd (make-calculator-data (make-priority-task-queue 0))
+        selector-R (updating-selector-immutable (id->object outer-id ms))
+        plain-R (updating-immutable (id->object outer-id ms))
+        tree (fn [r]
+               (canonicalize (selector-semantic-to-tree
+                              (reporter-value-or-invalid r))))
+        expected (fn [inner-elements]
+                   (canonicalize (make-tree-object
+                                  [(list (make-tree-object inner-elements))])))]
+    (request selector-R cd)
+    (request plain-R cd)
+    (compute cd)
+    (is (check (tree selector-R) (expected ["x"])))
+    (is (check (tree plain-R) (expected ["x"])))
+    (store-update! ms (fn [store]
+                        (first (add-element
+                                store inner-id
+                                (mark-template-as-selector
+                                 `("y" (~o3 :order)))))))
+    (compute cd)
+    (is (check (tree selector-R) (expected ["x" "y"])))
+    (is (check (tree plain-R) (expected ["x"])))))
 
 (deftest selector-object-semantic-to-tree-test
   (let [unmarked (make-tree-object

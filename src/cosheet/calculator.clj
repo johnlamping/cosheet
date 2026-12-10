@@ -132,19 +132,20 @@
          revised inform-attendees reporter nil categories)))))
 
 (defn copy-value
-  "If from is the value-source of this reporter, copy its value to be
+  "If source is the value-source of this reporter, copy its value to be
   the reporter's value, and update the reporter's dependent
   depth. Additionally, if anything changed, also run data-finalizer on
   the updated data, the reporter and its calculator data."
-  [reporter from data-finalizer]
+  [reporter source data-finalizer]
   (with-latest-value [[value value-dependent-depth]
-                      (let [data (reporter-data from)]
-                        [(data-value-or-invalid data) (or (:dependent-depth data) 0)])]
+                      (let [data (reporter-data source)]
+                        [(data-value-or-invalid data)
+                         (or (:dependent-depth data) 0)])]
     (modify-and-act!
      reporter
      (fn [data]
        (let [cd (:calculator-data data)]
-         (if (= (:value-source data) from)
+         (if (= (:value-source data) source)
            (let [our-dependent-depth (when (reporter-valid? value)
                                        (+ (:value-source-priority-delta data)
                                           value-dependent-depth))]
@@ -168,8 +169,8 @@
              (:queue cd) (- (:priority data) 1e6) task)))
 
 (defn copy-value-callback
-  [& {[_ reporter] :key from :reporter}]
-  (add-propagate-task reporter copy-value reporter from nil))
+  [& {[_ reporter] :key source :reporter}]
+  (add-propagate-task reporter copy-value reporter source nil))
 
 (defn register-for-value-source
   "Register the callback for the value of the second

@@ -78,10 +78,9 @@
 ;;; would need versions that include those app-R forms.
 
 (defmacro seq-R
-  "Given an argument that is a sequence or may a reporter and that
-  returns a sequence, and where that sequence may contain reporters,
-  make a reporter whose value is the sequence of corresponding
-  values."
+  "Given an argument that is a sequence or a reporter and that returns a
+  sequence, and where that sequence may contain reporters, make a
+  reporter whose value is the sequence of corresponding values."
   [sequence]
   `(let-R [sequence# ~sequence]
      (when (not (empty? sequence#))

@@ -7,7 +7,7 @@
                       [query-calculator :refer [matching-item-ids-R]]
                       [hiccup-utils :refer [add-attributes]]
                       [debug :refer [simplify-for-print]]
-                      [reporter-macros :refer [app-R let-R]])
+                      [reporter-macros :refer [app-R let-R seq-R]])
             (cosheet.server
              [hierarchy :refer [hierarchy-node-descendants
                                 replace-hierarchy-leaves-by-nodes
@@ -25,7 +25,8 @@
                               pattern->fixed-term-query
                               selector->fixed-term-query
                               fixed-term-to-template
-                              add-non-selector-to-fixed-term]]
+                              add-non-selector-to-fixed-term
+                              updating-selector-immutable]]
              [render-utils :refer [make-component
                                    hierarchy-node-DOM
                                    condition-satisfiers
@@ -436,9 +437,9 @@
                   [virtual-row]))))
 
 (defn table-hierarchy
-  "Return the hierarchy of the table header."
-  [column-headers]
-  (let [columns (ordered-entities (semantic-elements column-headers))]
+  "Return the hierarchy of the table header, given the column entities."
+  [column-entities]
+  (let [columns (ordered-entities column-entities)]
     (replace-hierarchy-leaves-by-nodes (hierarchy-by-labels columns))))
 
 (defn table-row-ids-R
@@ -530,6 +531,17 @@
                                    row-condition-id store))
               column-headers (id->updating-entity-R
                               column-headers-id store)
+              ;; A change inside the object a column header holds,
+              ;; like a new name, is notified to the header element,
+              ;; but not to column-headers, so the semantic elements
+              ;; of column-headers would go stale. Each header needs
+              ;; its own updating reporter, one that also follows
+              ;; changes inside its selector sub-objects.
+              column-header-entities
+              (seq-R (map (fn [header]
+                            (updating-selector-immutable
+                             (id->entity (:item-id header) store)))
+                          (semantic-elements column-headers)))
               row-ids (table-row-ids-R row-template store)]
         ;; Now we make components whose specifications have the
         ;; current values of these reporters. That means their specs
@@ -546,7 +558,7 @@
                               :get-action-data default-get-action-data
                               :get-do-batch-edit-action-data
                               get-table-condition-do-batch-edit-action-data})
-              hierarchy (table-hierarchy column-headers)
+              hierarchy (table-hierarchy column-header-entities)
               ;; TODO: Add an "other" column if a table requests it.
               header-dom (make-component
                           {:relative-id column-headers-id

@@ -330,8 +330,8 @@
     (copy-subordinate reporter from cd)))
 
 (defn register-copy-subordinate
-  "Register the need to copy (or not copy) the value from the first reporter
-  for use as an argument of the second."
+  "Register the need to copy (or not copy) the value from the from reporter
+  for use as an argument of reporter."
   [reporter from cd]
   (with-latest-value
     [priority

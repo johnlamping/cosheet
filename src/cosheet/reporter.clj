@@ -15,7 +15,7 @@
 ;;; TODO: Reporters could keep a version number, which they report on
 ;;; callbacks. That would let the recipient trust the value given in
 ;;; the callback, if its version number was later than the last
-;;; version told about. That would mean that many with-current-value
+;;; version told about. That would mean that many with-latest-value
 ;;; calls, which require two atom dereferences, could go away.
 
 (defprotocol Reporter
@@ -33,12 +33,12 @@
   while the calculator is called when the demand changes.
 
   It is possible for a reporter to not have a valid value. Usually,
-  this is because something there has been a change to something that
-  the reporter's value depends on, and the reporter hasn't recomputed
-  its value yet. Some clients of a reporter only need the most recent
+  this is because there has been a change to something that the
+  reporter's value depends on, and the reporter hasn't recomputed its
+  value yet. Some clients of a reporter only need the most recent
   valid value. And it can often be that recomputation will reveal that
   that value was the right value after all. So there is a way to
-  access the last valid valud. It is possible to ask a reporter:
+  access the last valid value. It is possible to ask a reporter:
      * whether it has a valid value
      * for its last valid value
 
@@ -106,6 +106,14 @@
   provided, possibly in a series of callbacks, with each callback
   happenning when the value is at or past all of the changes
   described.
+
+  Whenever information is derived from one reporter and placed in
+  another, the placement should almost always be done inside a
+  with-latest-value. Otherwise, if successive changes to the source
+  reporter end up being handled by different threads, and the thread
+  that got the earlier version runs slower, it could set the derived
+  information based on an obsolote value, overriding the current value
+  that the later thread had set.
 
   A reporter typically has a calculator function, whose job it is to
   understand the information the reporter's value depends on, and keep

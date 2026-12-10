@@ -105,11 +105,12 @@
   indicates what ids transitively contain a starting set of ids.
   
   The transitively-containing set consists of a set of starting store
-  ids, plus all ids corresponding to forward elements that have any of
-  the set's ids as their content. This implies that it includes all
-  links that can be reached by following a sequence of forwards
-  elements backwards from any of its ids, hence the transitivity. It
-  can also contain object ids, if they were were starting ids, but
+  ids, plus all link ids that have any of the set's ids as their
+  content or that are targeted by and of the set's ids. This implies
+  that it includes all links that can be reached by following a
+  sequence of forwards elements backwards from any of its ids, hence
+  the transitivity.
+  The set can contain object ids, if they were were starting ids, but
   objects reached through links are not added, because they aren't
   needed for its condition to be met.
 

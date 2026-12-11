@@ -137,7 +137,7 @@
   depth. Additionally, if anything changed, also run data-finalizer on
   the updated data, the reporter and its calculator data."
   [reporter source data-finalizer]
-  (with-latest-value [[value value-dependent-depth]
+  (with-latest-value [[source-value source-dependent-depth]
                       (let [data (reporter-data source)]
                         [(data-value-or-invalid data)
                          (or (:dependent-depth data) 0)])]
@@ -146,12 +146,13 @@
      (fn [data]
        (let [cd (:calculator-data data)]
          (if (= (:value-source data) source)
-           (let [our-dependent-depth (when (reporter-valid? value)
-                                       (+ (:value-source-priority-delta data)
-                                          value-dependent-depth))]
-             (cond-> (update-value-and-dependent-depth
-                      data reporter value our-dependent-depth)
-               data-finalizer
+           (let [dependent-depth (when (reporter-valid? source-value)
+                                   (+ (:value-source-priority-delta data)
+                                      source-dependent-depth))
+                 updated (update-value-and-dependent-depth
+                          data reporter source-value dependent-depth)]
+             (cond-> updated
+               (and data-finalizer (not (identical? updated data)))
                (data-finalizer reporter cd)))
            data))))))
 

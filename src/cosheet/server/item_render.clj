@@ -112,7 +112,7 @@
     [:div (cond-> (into-attributes (select-keys spec [:class])
                                    {:class (if (:recursively-non-editable spec)
                                              "virtual"
-                                             "editable virtual")})
+                                             "selectable virtual")})
             (object? template)
             (into-attributes {:class (css-class-for-name template)}))]))
 
@@ -769,7 +769,7 @@
         specification (cond-> (select-keys specification
                                            (conj inherited-specification-keys
                                                  :template :complete-entity))
-                        editable (assoc :class "editable"))]
+                        editable (assoc :class "selectable"))]
     (cond (primitive? contents)
           (element-primitive-content-DOM element contents specification)
           reference-contents
@@ -929,7 +929,7 @@
         dom (if labels-dom
               (wrap-with-labels-DOM labels-dom :object-type inner-dom :vertical)
               inner-dom)]
-    (cond-> [:div {:class "editable object abridged-object"}]
+    (cond-> [:div {:class "selectable object abridged-object"}]
       dom (conj dom)
       (:class specification) (add-attributes {:class (:class specification)}))))
 

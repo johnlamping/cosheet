@@ -11,8 +11,8 @@
       (when (and classes (exists? classes))
         (.contains classes class-name)))))
 
-(defn is-editable? [node]
-  (has-class? node "editable"))
+(defn is-selectable? [node]
+  (has-class? node "selectable"))
 
 (defn is-immutable? [node]
   (has-class? node "immutable"))
@@ -22,58 +22,58 @@
   [child]
   (.indexOf (js/Array.from (.-children (.-parentNode child))) child))
 
-(declare first-mutable-editable-descendant)
+(declare first-mutable-selectable-descendant)
 
-(defn first-mutable-editable-element-starting-at-position
-  "Given a node and an element index, return the next editable element after
+(defn first-mutable-selectable-element-starting-at-position
+  "Given a node and an element index, return the next selectable element after
   the position, or nil if there is none."
   [node index]
-  (first (keep first-mutable-editable-descendant
+  (first (keep first-mutable-selectable-descendant
                (nthrest (js/Array.from (.-children node)) index))))
 
-(defn first-mutable-editable-descendant
-  "Given a node, return that node if it is editable, otherwise first editable
-  descendant of the node, or nil if there is none."
+(defn first-mutable-selectable-descendant
+  "Given a node, return that node if it is selectable, otherwise first
+  selectable descendant of the node, or nil if there is none."
   [node]
-  (if (and (is-editable? node) (not (is-immutable? node)))
+  (if (and (is-selectable? node) (not (is-immutable? node)))
     node
-    (first-mutable-editable-element-starting-at-position node 0)))
+    (first-mutable-selectable-element-starting-at-position node 0)))
 
-(defn next-mutable-editable
-  "Given an editable dom element, return the next editable element
+(defn next-mutable-selectable
+  "Given a selectable dom element, return the next selectable element
   in tab order, or nil if there is none."
   [node]
   (let [parent (.-parentNode node)]
     (when (and parent (exists? parent))
-      (or (first-mutable-editable-element-starting-at-position
+      (or (first-mutable-selectable-element-starting-at-position
            parent (inc (element-index-in-parent node)))
-          (next-mutable-editable parent)))))
+          (next-mutable-selectable parent)))))
 
-(defn descendant-with-editable
-  "Given a node, if it has editable children, return it. If a unique
+(defn descendant-with-selectable
+  "Given a node, if it has selectable children, return it. If a unique
   descendant  does, return it. If none do, return nil, while if more
   than one does, return false."
   [node]
   (let [children (array-seq (.-childNodes node))]
-    (if (some is-editable? children)
+    (if (some is-selectable? children)
       node
       (let [candidates (filter #(not (nil? %))
-                               (map descendant-with-editable children))]
+                               (map descendant-with-selectable children))]
         (cond (empty? candidates) nil
               (empty? (rest candidates)) (first candidates)
               true false)))))
 
-(defn find-editable
-  "Given a target and click event, return the target if it is editable,
-   or the nearest child to the click event, if that child is editable.
+(defn find-selectable
+  "Given a target and click event, return the target if it is selectable,
+   or the nearest child to the click event, if that child is selectable.
    If neither is found, recurse on the parent node, unless the parent is
    absent or has id \"root\"."
   [target event]
   (when target
     (or
-     (if (is-editable? target)
+     (if (is-selectable? target)
        target
-       (let [holder (descendant-with-editable target)]
+       (let [holder (descendant-with-selectable target)]
          (when holder
            (let [x (.-clientX event)
                  y (.-clientY event)
@@ -89,11 +89,11 @@
                                [closest best-distance])))
                          [nil 1e10]
                          (array-seq (.-childNodes holder)))]
-             (when (is-editable? closest-child)
+             (when (is-selectable? closest-child)
                closest-child)))))
      (let [parent (.-parentNode target)]
        (when (and parent (exists? parent) (not= (.-id parent) "root"))
-         (find-editable parent event))))))
+         (find-selectable parent event))))))
 
 (defn find-ancestor-with-class
   "Return the first ancestor with the given class,

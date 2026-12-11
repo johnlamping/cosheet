@@ -6,9 +6,9 @@
    ;; our libraries in order for them to be visible to Chrome.
    [cosheet.client-utils :refer [component components add-pending-clean]]
    [cosheet.dom-utils :refer [is-immutable?
-                               find-editable
+                               find-selectable
                                dom-text find-ancestor-with-class
-                               next-mutable-editable]]
+                               next-mutable-selectable]]
    cosheet.hiccup-utils
    [cosheet.ajax :refer [timed-log request-action request-replay
                           ajax-request ajax-if-pending]]
@@ -135,14 +135,14 @@
       ;; first, it will no longer be able to find the dom
       ;; corresponding to the field that had been open.
       (store-and-close-popups)
-      (let [editable (find-editable effective-target event)]
-        (when (not= editable @selected)
-          (if editable
-            (select-and-clear-pending editable)
+      (let [selectable (find-selectable effective-target event)]
+        (when (not= selectable @selected)
+          (if selectable
+            (select-and-clear-pending selectable)
             (deselect))
           ;; We have to tell the server about the selection, because
           ;; it needs to know when a different tab has been selected.
-          (request-action [:selected (and editable (.-id editable))]))))))
+          (request-action [:selected (and selectable (.-id selectable))]))))))
 
 (defn double-click-handler
   "Handle a double click in the main app."
@@ -156,16 +156,16 @@
     (.log js/console (str "with class " (.-className target) "."))
     (when (not (target-in-select-holder? effective-target))
       (store-and-close-popups)
-      (let [editable (find-editable effective-target event)]
-        (if editable
-          (do (select-and-clear-pending editable)
-              (when (not (is-immutable? editable))
-                (open-edit-field editable (dom-text editable))))
+      (let [selectable (find-selectable effective-target event)]
+        (if selectable
+          (do (select-and-clear-pending selectable)
+              (when (not (is-immutable? selectable))
+                (open-edit-field selectable (dom-text selectable))))
           (deselect))
-        (when (not= editable @selected)
+        (when (not= selectable @selected)
           ;; We have to tell the server about the selection, because
           ;; it needs to know when a different tab has been selected.
-          (request-action [:selected (and editable (.-id editable))]))))))
+          (request-action [:selected (and selectable (.-id selectable))]))))))
 
 (defn contextmenu-handler
   "Handle a contextmenu click in the main app."
@@ -180,9 +180,9 @@
     (.preventDefault event) ;; Stop the browser menu from appearing.
     (when (not (target-in-select-holder? effective-target))
       (store-and-close-popups))
-    (if-let [editable (find-editable effective-target event)]
-      (do (select-and-clear-pending editable)
-          (open-context-menu editable))
+    (if-let [selectable (find-selectable effective-target event)]
+      (do (select-and-clear-pending selectable)
+          (open-context-menu selectable))
       (deselect))))
 
 (defn document-click-handler
@@ -276,7 +276,7 @@
                   (when-let [selection @selected]
                     (when (not (find-ancestor-with-class
                                 selection "tabs-holder"))
-                      (when-let [next (next-mutable-editable selection)]
+                      (when-let [next (next-mutable-selectable selection)]
                         (select-and-clear-pending next)))))
         nil))))
 

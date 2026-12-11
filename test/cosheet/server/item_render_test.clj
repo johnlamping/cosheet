@@ -531,7 +531,7 @@
   ;; A transparent forward element whose content is a non-interned
   ;; object is rendered in full (by object-DOM). Even though the content
   ;; is not immutable, the resulting component gets class "object" but
-  ;; not "editable", since the object itself is not directly-editable
+  ;; not "selectable", since the object itself is not directly-editable
   ;; text.
   ;; An element that is not transparent, or that is reverse, shows its
   ;; content collapsed: a component for the object whose dom is a div
@@ -582,7 +582,7 @@
     ;; but its reverse elements are omitted, so the arrow follows.
     (is (check (abridged-object-DOM (id->object obj-content-id store)
                                     {:width 1.5 :class "object"})
-               [:div {:class "editable object abridged-object"}
+               [:div {:class "selectable object abridged-object"}
                 [:div {:class "vertical-stack"}
                  [:div {:class
                         "horizontal-labels-element virtual-wrapper narrow"}
@@ -627,7 +627,7 @@
                     :get-action-data (default-AD)}]
     (is (check (abridged-object-DOM (id->object obj-id store)
                                     {:width 1.5 :class "object"})
-               [:div {:class "editable object abridged-object"}
+               [:div {:class "selectable object abridged-object"}
                 [:div {:class "label-wrapping-elements object-type"}
                  [:div {:class "vertical-stack"}
                   [:component (assoc label-spec :relative-id kind-id)]
@@ -664,7 +664,7 @@
                                  :relative-id fred-id)
                           store)]
     (is (check dom
-               [:div {:class "editable content-text element"} "Fred"])))
+               [:div {:class "selectable content-text element"} "Fred"])))
 
   ;; Test an entity holding an interned object
   (let [[s1 fred-oid] (-> (new-element-store)
@@ -684,7 +684,7 @@
         inner-dom (run-renderer (:render-dom spec) spec store)]
     (is (check dom
                [:component {:width 1.5
-                            :class "editable element"
+                            :class "selectable element"
                             :target-item-id fred-oid,
                             :relative-id :content
                             :template `(~(make-tree-object
@@ -694,7 +694,7 @@
                             :get-action-data (pass-AD)}]))
     (is (check inner-dom
                [:component {:width 1.5
-                            :class "editable element object-reference"
+                            :class "selectable element object-reference"
                             :template `(~(make-tree-object [`("" (~name-label))]))
                             :relative-id fred-name-id
                             :object-reference-id fred-oid
@@ -724,7 +724,7 @@
     (is (not (uniquely-identified-object? (id->object anonymous-oid store))))
     (is (check dom
                [:component {:width 1.5
-                            :class "editable element"
+                            :class "selectable element"
                             :target-item-id anonymous-oid,
                             :relative-id :content
                             :template `(~(make-tree-object
@@ -734,7 +734,7 @@
                             :get-action-data (pass-AD)}]))
     (is (check inner-dom
                [:component {:width 1.5
-                            :class "editable element object-reference"
+                            :class "selectable element object-reference"
                             :template `(~(make-tree-object
                                           [`(~'anything (~name-label))]))
                             :relative-id anonymous-name-id
@@ -1556,7 +1556,7 @@
 
 (deftest render-virtual-DOM-test
   (is (check (render-virtual-DOM {:class "foo"} new-element-store)
-             [:div {:class "foo editable virtual"}])))
+             [:div {:class "foo selectable virtual"}])))
 
 (defn label-header-DOM
   "The header dom showing the shared label of the given elements, which

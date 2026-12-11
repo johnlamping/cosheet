@@ -23,8 +23,8 @@
      content-text            Text of a primitive content; adds placeholder when
                              the content is the wildcard 'anything
                              (which is shown "...").
-     editable                A spot whose content the user can edit (editable
-                             virtual for a virtual such spot).
+     selectable              A dom the user can select.
+                             (selectable virtual for a virtual such spot).
      virtual                 A placeholder where an entity could be, offered for
                              adding one.
      content-plus-elements   A DOM that shows an element's content together
@@ -182,7 +182,7 @@ body {
 
 /* --- Basic items and stacks of items --- */
 
-.element.editable, .content-plus-elements > .editable {
+.element.selectable, .content-plus-elements > .selectable {
     padding: 3px;
 }
 
@@ -190,7 +190,7 @@ body {
     margin: 0px 5px 5px 6px;
 }
 
-.editable {
+.selectable {
     min-height: 15px; /* Make no-content cells have minimum height */
     min-width: 7px;
     font-size: small;
@@ -207,7 +207,7 @@ body {
 
 /* grayish indicators of places where there is no current content and
    that aren't providing the background for labels */
-.editable:not(.content-text):not(.label-wrapping-elements) {
+.selectable:not(.content-text):not(.label-wrapping-elements) {
     background-color: var(--bg-subtle);
 }
 
@@ -215,7 +215,7 @@ body {
     margin: 0px 3px 0px 3px;
 }
 
-.vertical-item-stack > .element.editable, .vertical-stack > .element > .editable {
+.vertical-item-stack > .element.selectable, .vertical-stack > .element > .selectable {
     padding: 3px 0px 3px 0px;
 
     &.virtual {
@@ -869,7 +869,7 @@ body {
     }
 
     /* Make the header fill all the available space, for a better selection box. */
-    & > :first-child.editable {
+    & > :first-child.selectable {
         display: flex;
         flex-direction: column;
         justify-content: flex-end;
@@ -1045,7 +1045,7 @@ body {
     }
 }
 
-.editable.selected {
+.selectable.selected {
     /* So the popups can find what they are supposed to be next to. */
     anchor-name: --selected;
 }
@@ -1190,7 +1190,7 @@ body {
     margin-right: 0px;
 }
 
-.column-header > .column-header-sequence > .editable:not(.content-text) {
+.column-header > .column-header-sequence > .selectable:not(.content-text) {
     background-color: transparent;
 }
 

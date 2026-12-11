@@ -167,7 +167,7 @@
                                :template (any)}]])))
     (is (check
          (render-virtual-DOM (second virt-tab-dom) store)
-         [:div {:class "tab virtualTab editable virtual"}]))
+         [:div {:class "tab virtualTab selectable virtual"}]))
     (is (check
          (render-tab-elements-DOM (second tab1-dom) store)
          [:component {:relative-id :virtual

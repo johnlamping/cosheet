@@ -346,9 +346,12 @@
 (declare do-delete)
 
 (defn do-set-content
-  [store {:keys [subject-ids client-id from to template]
+  [store {:keys [subject-ids client-id component from to template]
           :as arguments}]
   (when (and from to (seq subject-ids)
+             ;; Typing at a component that shows sub-components, like
+             ;; an object with its elements, must not replace them all.
+             (empty? (:id->subcomponent @component))
              (every? (fn [id] (link-id? (store-item-id id))) subject-ids)
              (not (equivalent-primitives? from to))
              (every? #(current-content-matches-from? store % from)

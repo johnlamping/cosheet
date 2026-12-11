@@ -278,7 +278,7 @@
 ;;;        child elements.
 
 ;;;    :recursively-non-editable
-;;;        If present, the resulting dom does not get the "editable"
+;;;        If present, the resulting dom does not get the "selectable"
 ;;;        class. This property is inherited to child elements.
 
 ;;;    :complete-entity

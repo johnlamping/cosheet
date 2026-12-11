@@ -144,8 +144,16 @@
 (def jane-age (first (matching-elements 45 jane)))
 
 (def session-state {:session-ephemeral-id ephemeral-id
-                        :store (new-mutable-store store)
-                        :client-state (make-map-reporter {})})
+                    :store (new-mutable-store store)
+                    :client-state (make-map-reporter {})})
+
+;; A component with no sub-components, as do-set-content needs.
+(def stub-component (atom {:id->subcomponent {}}))
+
+;; The arguments common to most action calls in these tests.
+(def stub-args {:component stub-component
+                :session-state session-state
+                :client-id nil})
 
 (deftest current-content-matches-from?-test
   ;; Test numbers
@@ -190,18 +198,16 @@
 (deftest do-set-content-test
   ;; Joe is not a selector, so a blank becomes 'nothing.
   (let [new-store (do-set-content store
-                                  {:subject-ids [(:item-id joe-age)]
-                                   :from "45"
-                                   :to ""
-                                   :session-state session-state})]
+                                  (assoc stub-args
+                                         :subject-ids [(:item-id joe-age)]
+                                         :from "45" :to ""))]
     (is (= (id->source new-store (:item-id joe-age))
            'nothing)))
   ;; Jane is a selector, so a blank becomes 'anything.
   (let [new-store (do-set-content store
-                                  {:subject-ids [(:item-id jane-age)]
-                                   :from "45"
-                                   :to ""
-                                   :session-state session-state})]
+                                  (assoc stub-args
+                                         :subject-ids [(:item-id jane-age)]
+                                         :from "45" :to ""))]
     (is (= (id->source new-store (:item-id jane-age))
            'anything)))
   ;; Text set into a reverse element makes an object to hold it.
@@ -212,10 +218,10 @@
     ;; With a template that allows anything, the object has just the
     ;; text, besides the link that holds the object.
     (let [new-store (do-set-content empty-reverse-link-store
-                                    {:subject-ids [reverse-id]
-                                     :from "" :to "Fred"
-                                     :template 'anything
-                                     :session-state session-state})
+                                    (assoc stub-args
+                                           :subject-ids [reverse-id]
+                                           :from "" :to "Fred"
+                                           :template 'anything))
           object (content (id->element reverse-id new-store))]
       (is (entity/object? object))
       (is (check (entity->canonical-semantic object)
@@ -226,11 +232,12 @@
     ;; anything, that element gets the text.
     (let [new-store (do-set-content
                      empty-reverse-link-store
-                     {:subject-ids [reverse-id]
-                      :from "" :to "42"
-                      :template (list (make-tree-object
-                                       [`(~'anything (~age-label)) "x"]))
-                      :session-state session-state})
+                     (assoc stub-args
+                            :subject-ids [reverse-id]
+                            :from "" :to "42"
+                            :template (list (make-tree-object
+                                             [`(~'anything (~age-label))
+                                              "x"]))))
           object (content (id->element reverse-id new-store))]
       (is (check (entity->canonical-semantic object)
                  (canonicalize (make-tree-object
@@ -239,10 +246,10 @@
     ;; unlabeled element gets the text.
     (let [new-store (do-set-content
                      empty-reverse-link-store
-                     {:subject-ids [reverse-id]
-                      :from "" :to "Fred"
-                      :template (list (make-tree-object ["x"]))
-                      :session-state session-state})
+                     (assoc stub-args
+                            :subject-ids [reverse-id]
+                            :from "" :to "Fred"
+                            :template (list (make-tree-object ["x"]))))
           object (content (id->element reverse-id new-store))]
       (is (check (entity->canonical-semantic object)
                  (canonicalize (make-tree-object ["Fred" "x" `(~joe)]))))))
@@ -254,11 +261,11 @@
           (let [template (list object-template)
                 [s1 [elem-id]] (create-possible-selector-entities
                                 template [joe-id] [joe-id] :after false store)
-                new-store (do-set-content s1 {:subject-ids [elem-id]
-                                              :from "" :to to
-                                              :virtual true
-                                              :template template
-                                              :session-state session-state})]
+                new-store (do-set-content s1 (assoc stub-args
+                                                    :subject-ids [elem-id]
+                                                    :from "" :to to
+                                                    :virtual true
+                                                    :template template))]
             [(content (id->element elem-id new-store)) new-store]))
         selected-ids (fn [new-store]
                        (let [[client-id select-ids]
@@ -315,28 +322,25 @@
                  (canonicalize (make-tree-object ["" 'nothing joe-link]))))))
   ;; Test doing nothing when the old doesn't match.
   (let [new-store (do-set-content store
-                                  {:subject-ids [(:item-id joe-age)]
-                                   :from "47"
-                                   :to "46"
-                                   :session-state session-state})]
+                                  (assoc stub-args
+                                         :subject-ids [(:item-id joe-age)]
+                                         :from "47" :to "46"))]
     (is (= (id->source (or new-store store) (:item-id joe-age))
            45)))
   ;; Test updating multiple ids
   (let [new-store (do-set-content store
-                                  {:subject-ids [(:item-id jane-age)
-                                                 (:item-id joe-age)]
-                                   :from "45"
-                                   :to ""
-                                   :session-state session-state})]
+                                  (assoc stub-args
+                                         :subject-ids [(:item-id jane-age)
+                                                       (:item-id joe-age)]
+                                         :from "45" :to ""))]
     (is (= (id->source new-store (:item-id joe-age))
            'nothing))
     (is (= (id->source new-store (:item-id jane-age))
            'anything)))
   ;; Blanking a non-selector that holds a label object is a delete.
-  (let [arguments {:subject-ids [(:item-id joe-age-label)]
-                   :from "age"
-                   :to ""
-                   :session-state session-state}
+  (let [arguments (assoc stub-args
+                         :subject-ids [(:item-id joe-age-label)]
+                         :from "age" :to "")
         new-store (do-set-content store arguments)]
     (is new-store)
     (is (= new-store (do-delete store arguments))))
@@ -352,10 +356,9 @@
                                           columns))
         name-header (first (matching-elements `(~name-label) column1))
         new-store (do-set-content store
-                                  {:subject-ids [(:item-id name-header)]
-                                   :from "name"
-                                   :to ""
-                                   :session-state session-state})]
+                                  (assoc stub-args
+                                         :subject-ids [(:item-id name-header)]
+                                         :from "name" :to ""))]
     (is (= (id->source (or new-store store) (:item-id name-header))
            (:item-id name-label))))
   ;; Giving a selector object's generic name real content makes it
@@ -363,9 +366,9 @@
   (let [[s1 name-id] (add-element store jane-id
                                   `(~'anything (~name-label) ~selector-mark
                                     (~o5 :order)))
-        new-store (do-set-content s1 {:subject-ids [name-id]
-                                      :from "" :to "Fred"
-                                      :session-state session-state})
+        new-store (do-set-content s1 (assoc stub-args
+                                            :subject-ids [name-id]
+                                            :from "" :to "Fred"))
         new-jane (id->entity jane-id new-store)]
     (is (uniquely-identified-object? new-jane))
     (is (not (selector? new-jane)))
@@ -377,10 +380,9 @@
                                     (list (id->object jane-id store)))
         [s _] (add-element s1 holder-id `(~unused-orderable :order))
         reverse-holder-id (make-reverse-item-id holder-id)
-        new-store (do-set-content s {:subject-ids [reverse-holder-id]
-                                     :from "Joe"
-                                     :to "x"
-                                     :session-state session-state})
+        new-store (do-set-content s (assoc stub-args
+                                           :subject-ids [reverse-holder-id]
+                                           :from "Joe" :to "x"))
         new-target (id->target new-store holder-id)]
     (is (object-id? new-target))
     (is (not= new-target joe-id))
@@ -389,12 +391,11 @@
     (is (= (id->source new-store holder-id) jane-id))
     ;; Setting it to a named object re-points the target to that object.
     (let [new-store (do-set-content
-                     s {:subject-ids [reverse-holder-id]
-                        :template (list (make-tree-object
-                                         `(("" (~name-label)))))
-                        :from "Joe"
-                        :to "Fred"
-                        :session-state session-state})
+                     s (assoc stub-args
+                              :subject-ids [reverse-holder-id]
+                              :template (list (make-tree-object
+                                               `(("" (~name-label)))))
+                              :from "Joe" :to "Fred"))
           new-target (id->target (or new-store s) holder-id)]
       (is (some? new-store))
       (is (object-id? new-target))
@@ -416,13 +417,12 @@
         name-id (:item-id (first (matching-elements "" object)))]
     (is (not (transparent?
               (id->entity holder-id
-                          (do-set-content s2 {:subject-ids [holder-id]
-                                              :from "" :to "text"
-                                              :session-state
-                                              session-state})))))
-    (let [renamed (do-set-content s2 {:subject-ids [name-id]
-                                      :from "" :to "Fred"
-                                      :session-state session-state})]
+                          (do-set-content s2 (assoc stub-args
+                                                    :subject-ids [holder-id]
+                                                    :from "" :to "text"))))))
+    (let [renamed (do-set-content s2 (assoc stub-args
+                                            :subject-ids [name-id]
+                                            :from "" :to "Fred"))]
       (is (not (transparent? (id->entity holder-id renamed))))
       (is (not (transparent? (id->entity other-holder-id renamed)))))))
 
@@ -471,8 +471,15 @@
       (is (= (map content names) ["Fred"])))
     ;; Nothing is done when no subject's content matches from.
     (is (nil? (do-set-content
-               store {:subject-ids [header-id] :template bare-template
-                      :from "wrong" :to ""})))))
+               store (assoc stub-args
+                            :subject-ids [header-id] :template bare-template
+                            :from "wrong" :to ""))))
+    ;; Nothing is done when the component has sub-components.
+    (is (nil? (do-set-content
+               store {:subject-ids [(:item-id joe-age)]
+                      :from "45" :to "x"
+                      :component (atom {:id->subcomponent
+                                        {:sub (atom {})}})})))))
 
 (deftest do-set-content-named-object-test
   ;; This tests the whole path from rendering dom, getting its action data,
@@ -579,10 +586,10 @@
 
 (deftest do-add-twin-test
   (let [new-store (do-add-twin store
-                               {:subject-ids [(:item-id joe-age)
-                                              (:item-id jane-age)]
-                                :session-state session-state
-                                :template '(anything 5)})
+                               (assoc stub-args
+                                      :subject-ids [(:item-id joe-age)
+                                                    (:item-id jane-age)]
+                                      :template '(anything 5)))
         new-jane (id->entity jane-id new-store)
         new-joe (id->entity joe-id new-store)]
     (is (check (canonicalize (object-semantic-to-tree new-joe))
@@ -608,9 +615,9 @@
 
 (deftest do-add-element-test
   (let [new-store (do-add-element store
-                                  {:subject-ids [(:item-id joe-age)
-                                                 (:item-id jane-age)]
-                                   :session-state session-state})
+                                  (assoc stub-args
+                                         :subject-ids [(:item-id joe-age)
+                                                       (:item-id jane-age)]))
         new-jane-age (id->entity (:item-id jane-age) new-store)
         new-joe-age (id->entity (:item-id joe-age) new-store)]
     (is (check (entity->canonical-semantic new-joe-age)
@@ -626,9 +633,9 @@
                   [nil (as-set [(:item-id new-joe-element)
                                 (:item-id new-jane-element)])]}))))
   ;; Nothing is added to new subjects, but they are selected.
-  (is (check (do-add-element store {:subject-ids [(:item-id joe-age)]
-                                    :new-subjects true
-                                    :session-state session-state})
+  (is (check (do-add-element store (assoc stub-args
+                                          :subject-ids [(:item-id joe-age)]
+                                          :new-subjects true))
              (assoc-in store [:ephemeral-data :following-selection-by-ids]
                        [nil [(:item-id joe-age)]]))))
 
@@ -639,10 +646,10 @@
                                           transparent-mark))
         [s2 nothing-id] (add-element s1 joe-id 'nothing)
         new-store (do-reverse-direction
-                   s2 {:subject-ids [holder-id
-                                     (make-reverse-item-id nothing-id)
-                                     (:item-id joe-age)]
-                       :session-state session-state})]
+                   s2 (assoc stub-args
+                             :subject-ids [holder-id
+                                           (make-reverse-item-id nothing-id)
+                                           (:item-id joe-age)]))]
     ;; A link between two objects is swapped, and loses its
     ;; transparent mark.
     (is (= (id->target new-store holder-id) object-id))
@@ -665,25 +672,25 @@
         [s1 holder-id] (add-element s0 joe-id
                                     (list (id->object object-id s0)))
         new-store (do-reverse-direction
-                   s1 {:subject-ids [object-id]
-                       :past-subject-ids [[holder-id] [joe-id]]
-                       :session-state session-state})]
+                   s1 (assoc stub-args
+                             :subject-ids [object-id]
+                             :past-subject-ids [[holder-id] [joe-id]]))]
     (is (= (id->target new-store holder-id) object-id))
     (is (= (id->source new-store holder-id) joe-id))
     (is (check (:ephemeral-data new-store)
                {:following-selection-by-ids
                 [nil [(make-reverse-item-id holder-id)]]})))
   ;; Does nothing if no subject is a link that can be swapped.
-  (is (nil? (do-reverse-direction store
-                                  {:subject-ids [joe-id (:item-id joe-age)]
-                                   :session-state session-state}))))
+  (is (nil? (do-reverse-direction
+             store (assoc stub-args
+                          :subject-ids [joe-id (:item-id joe-age)])))))
 
 (deftest do-add-label-test
   ;; Test for adding a label when there is more than one subject id.
   (let [new-store (do-add-label store
-                                {:subject-ids [(:item-id joe-age)
-                                               (:item-id jane-age)]
-                                 :session-state session-state})
+                                (assoc stub-args
+                                       :subject-ids [(:item-id joe-age)
+                                                     (:item-id jane-age)]))
         new-jane-age (id->entity (:item-id jane-age) new-store)
         new-joe-age (id->entity (:item-id joe-age) new-store)
         generic-label (all-presumed-interned-in-different-store
@@ -710,8 +717,8 @@
                                 (:item-id new-jane-element)])]}))))
   ;; Test that adding a label to a label does nothing.
   (let [result (do-add-label store
-                             {:subject-ids [(:item-id joe-age-label)]
-                              :session-state session-state})]
+                             (assoc stub-args
+                                    :subject-ids [(:item-id joe-age-label)]))]
     (is (not result))))
 
 (deftest do-make-name-test
@@ -719,9 +726,8 @@
   ;; target is an object and whose content is a string, making the
   ;; subject a name of that object.
   (let [new-store (do-make-name store
-                                {:subject-ids [(:item-id joe-male)]
-                                 :session-state session-state
-                                 :client-id nil})
+                                (assoc stub-args
+                                       :subject-ids [(:item-id joe-male)]))
         new-joe-male (id->entity (:item-id joe-male) new-store)
         new-name (first (matching-elements `(~name-label) new-joe-male))]
     (is (check (entity->canonical-semantic new-joe-male)
@@ -730,9 +736,8 @@
                {:following-selection-by-ids [nil [(:item-id new-name)]]})))
   ;; Adds a blank name element to a subject that is an object.
   (let [new-store (do-make-name store
-                                {:subject-ids [joe-id]
-                                 :session-state session-state
-                                 :client-id nil})
+                                (assoc stub-args
+                                       :subject-ids [joe-id]))
         new-joe (id->entity joe-id new-store)
         new-name (first (matching-elements `(~'nothing (~name-label))
                                            new-joe))]
@@ -743,19 +748,18 @@
   ;; Does nothing to an element whose target is an object but whose
   ;; content is not a string or 'anything.
   (is (not (do-make-name store
-                         {:subject-ids [(:item-id joe-age)]
-                          :session-state session-state
-                          :client-id nil})))
+                         (assoc stub-args
+                                :subject-ids [(:item-id joe-age)]))))
   ;; Naming a selector object makes it uniquely identified, so it stops
   ;; being a selector: its markings go, and its 'anythings become
   ;; 'nothing.
   (let [jane-name-id (:item-id (first (matching-elements "Jane" jane)))
-        blanked (do-set-content store {:subject-ids [(:item-id jane-age)]
-                                       :from "45" :to ""
-                                       :session-state session-state})
+        blanked (do-set-content store (assoc stub-args
+                                             :subject-ids [(:item-id jane-age)]
+                                             :from "45" :to ""))
         _ (is (= (id->source blanked (:item-id jane-age)) 'anything))
-        new-store (do-make-name blanked {:subject-ids [jane-name-id]
-                                         :session-state session-state})
+        new-store (do-make-name blanked (assoc stub-args
+                                               :subject-ids [jane-name-id]))
         new-jane (id->entity jane-id new-store)]
     (is (uniquely-identified-object? new-jane))
     (is (not (selector? new-jane)))
@@ -768,8 +772,8 @@
         [s1 holder-id] (add-element s0 joe-id
                                     (list object transparent-mark))
         x-id (:item-id (first (matching-elements "x" object)))
-        new-store (do-make-name s1 {:subject-ids [x-id]
-                                    :session-state session-state})]
+        new-store (do-make-name s1 (assoc stub-args
+                                          :subject-ids [x-id]))]
     (is (not (transparent? (id->entity holder-id new-store))))))
 
 (deftest do-make-object-test
@@ -778,8 +782,8 @@
   ;; element is handled the same way, since its element has already been
   ;; created by the action data getter.
   (let [new-store (do-make-object store
-                                 {:subject-ids [(:item-id joe-age)]
-                                  :client-id nil})
+                                 (assoc stub-args
+                                        :subject-ids [(:item-id joe-age)]))
        new-content-id (id->source new-store (:item-id joe-age))]
     (is (object-id? new-content-id))
     ;; It is a fresh object, not one that was already in the store.
@@ -792,20 +796,20 @@
   (let [age-name (first (label->elements age-label name-label))]
     (assert (= (content age-name) "age"))
     (is (not (do-make-object store
-                            {:subject-ids [(:item-id age-name)]
-                             :client-id nil}))))
+                            (assoc stub-args
+                                   :subject-ids [(:item-id age-name)])))))
   ;; Does nothing when the subject is not an element.
   (is (not (do-make-object store
-                          {:subject-ids [(:item-id age-label)]
-                           :client-id nil})))
+                          (assoc stub-args
+                                 :subject-ids [(:item-id age-label)]))))
   ;; A reverse element's content is the target of its link. Making an
   ;; object for it sets the target to the new object.
   (let [[s1 holder-id] (add-element store joe-id
                                     (make-tree-element 'anything nil :reverse))
         [s _] (add-element s1 holder-id `(~unused-orderable :order))
-        new-store (do-make-object s {:subject-ids [(make-reverse-item-id
-                                                    holder-id)]
-                                     :client-id nil})
+        new-store (do-make-object s (assoc stub-args
+                                           :subject-ids [(make-reverse-item-id
+                                                          holder-id)]))
         new-content-id (id->target new-store holder-id)]
     (is (object-id? new-content-id))
     (is (not (id-known-object? s new-content-id)))
@@ -1036,7 +1040,8 @@
                                   :column-ids [first-header-id]
                                   :row-id jane-id
                                   :client-id (relative-ids->client-id
-                                              [table-id jane-id first-header-id])})
+                                              [table-id jane-id
+                                               first-header-id])})
         new-table-entity (id->entity table-id new-store)
         new-headers-entity (first (label->elements new-table-entity
                                                    :column-headers))

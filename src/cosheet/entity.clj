@@ -1,5 +1,6 @@
 (ns cosheet.entity
   (:require (cosheet [calculator :refer [current-value]]
+                      [category-change-calculator :refer [category-change-R]]
                       [reporter-macros :refer [let-R]]
                       [store :refer [link-id? object-id? item-id?
                                      id->string generic-name?
@@ -301,13 +302,7 @@
     versions of the store, from after they were interned.
 
     Note that the key ignores the direction of elements. Query
-    matching relies on that to avoid infinite loops.")
-
-  (updating-immutable [this]
-    "If the entity is immutable, return it. Otherwise, return a
-     reporter whose value is an immutable entity matching the current
-     value of the entity. This is good if you want to do a computation
-     on the entity, and not have to track every sub-dependency."))
+    matching relies on that to avoid infinite loops."))
 
 (defprotocol StoredEntity
   "A tag for stored entities. They must have unique item-ids."
@@ -357,6 +352,19 @@
 (defn id->entity
   [id store]
   (id->entity-m id store))
+
+(defn updating-immutable
+  "If the entity is immutable, return it. Otherwise, return a
+  reporter whose value is an immutable entity matching the current
+  value of the entity. This is good if you want to do a computation
+  on the entity, and not have to track every sub-dependency."
+  [entity]
+  (if (mutable-entity? entity)
+    (let [{:keys [item-id store]} entity]
+      (let-R [immutable-store (category-change-R [(store-item-id item-id)]
+                                                 store)]
+        (in-different-store entity immutable-store)))
+    entity))
 
 (defn id->updating-entity-R
   [id store]

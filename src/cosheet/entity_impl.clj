@@ -11,7 +11,6 @@
                       [canonical :refer [equivalent-primitives?]]
                       [entity :refer :all]
                       [reporter-macros :refer [seq-R let-R]]
-                      [category-change-calculator :refer [category-change-R]]
                       orderable)))
 
 (defn endpoint->entity
@@ -64,8 +63,7 @@
   (reverse? [this] (reverse-id? item-id))
   (content->elements [this content-value] nil)
   (label->elements [this label] nil)
-  (entity-key [this] (store-item-id item-id))
-  (updating-immutable [this] this))
+  (entity-key [this] (store-item-id item-id)))
 
 (defrecord
     ^{:doc "An entity whose elements are described by a store."}
@@ -164,9 +162,7 @@
                           (map #(id->element % :reverse store))))))))
 
   (entity-key [this]
-    (store-item-id item-id))
-
-  (updating-immutable [this] this))
+    (store-item-id item-id)))
 
 (defrecord
     ^{:doc "An item whose elements are described by a mutable store."}
@@ -291,11 +287,7 @@
             forward-elements)))))
 
   (entity-key [this]
-    (store-item-id item-id))
-
-  (updating-immutable [this]
-    (let-R [immutable-store (category-change-R [(store-item-id item-id)] store)]
-      (in-different-store this immutable-store))))
+    (store-item-id item-id)))
 
 (defn- equivalent-entities?
   "Return whether the entities are equivalent primitives, or are objects
@@ -352,9 +344,7 @@
                  (forward-elements this))))
 
   (entity-key [this]
-    this)
-
-  (updating-immutable [this] this))
+    this))
 
 ;;; Make a vector work as an object or a link
 ;;; For an object, the format is
@@ -404,9 +394,7 @@
   (entity-key [this]
     (case (first this)
       :conflux-object (second this)
-      this))
-
-  (updating-immutable [this] this))
+      this)))
 
 (extend-protocol Entity
   clojure.lang.Keyword
@@ -422,7 +410,6 @@
   (content->elements [this content-value] nil)
   (label->elements [this label] nil)
   (entity-key [this] this)
-  (updating-immutable [this] this)
   
   clojure.lang.Symbol
   (mutable-entity? [this] false)
@@ -437,7 +424,6 @@
   (content->elements [this content-value] nil)
   (label->elements [this label] nil)
   (entity-key [this] this)
-  (updating-immutable [this] this)
   
   java.lang.String
   (mutable-entity? [this] false)
@@ -452,7 +438,6 @@
   (content->elements [this content-value] nil)
   (label->elements [this label] nil)
   (entity-key [this] this)
-  (updating-immutable [this] this)
   
   java.lang.Number
   (mutable-entity? [this] false)
@@ -467,7 +452,6 @@
   (content->elements [this content-value] nil)
   (label->elements [this label] nil)
   (entity-key [this] this)
-  (updating-immutable [this] this)
   
   java.lang.Boolean
   (mutable-entity? [this] false)
@@ -482,7 +466,6 @@
   (content->elements [this content-value] nil)
   (label->elements [this label] nil)
   (entity-key [this] this)
-  (updating-immutable [this] this)
   
   cosheet.orderable.Orderable
   (mutable-entity? [this] false)
@@ -497,7 +480,6 @@
   (content->elements [this content-value] nil)
   (label->elements [this label] nil)
   (entity-key [this] this)
-  (updating-immutable [this] this)
 
   nil ;; For convenience in null punning
   (mutable-entity? [this] false)
@@ -511,8 +493,7 @@
   (reverse? [this] false)
   (content->elements [this content-value] nil)
   (label->elements [this label] nil)
-  (entity-key [this] this)
-  (updating-immutable [this] this))
+  (entity-key [this] this))
 
 (defn- make-stored-entity
   "Make the kind of stored entity appropriate to the store, holding the

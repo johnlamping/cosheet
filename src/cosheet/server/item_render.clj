@@ -2,7 +2,7 @@
   (:require
    (cosheet
     [canonical :refer [canonical-set-to-list canonicalize]]
-    [entity :refer [id->updating-entity-R flip-id-direction
+    [entity :refer [id->updating-entity-R flip-id-direction store-item-id
                     content label-element? primitive? object? element?
                     interned-object? universal-object?
                     label-object? name-element? target-entity
@@ -22,7 +22,6 @@
    (cosheet.server
     [flavors :refer [semantic-elements selector-semantic-elements
                      semantic-label-elements semantic-to-tree
-                     semantic-to-tree-excluding-elements
                      entity->canonical-semantic selector? transparent?
                      replace-non-selector-anythings-with-nothing]]
     [hierarchy :refer [replace-hierarchy-leaves-by-nodes
@@ -737,8 +736,8 @@
          ;; reverse of the element itself, which appears among the
          ;; object's elements.
          (= (canonicalize
-             (semantic-to-tree-excluding-elements
-              object #{(flip-id-direction (:item-id element))}))
+             (semantic-to-tree
+              object [(store-item-id (:item-id element))]))
             (entity->canonical-semantic
              (all-presumed-interned-in-different-store
               (replace-non-selector-anythings-with-nothing template) nil))))))

@@ -11,11 +11,11 @@
     [store :refer [update-source update-target
                    equivalent-undo-point? update-equivalent-undo-point
                    store-update-control-return!
-                   id->target target-label->ids target-source->ids
+                   id->target target-label->ids
                    source->ids id-known?
                    object-id? link-id? item-id? interned-object-id?
                    undo! redo!
-                   name-label-id generic-name?
+                   name-label-id generic-primitive?
                    current-store
                    id->string id->source
                    Store]]
@@ -50,7 +50,7 @@
                          update-add-element-with-order-and-ephemeral
                          get-or-make-ordered-object-by-name
                          adjust-flavors-and-create-entity merge-objects
-                         remove-entity-by-id
+                         update-add-object-with-order remove-entity-by-id
                          ensure-not-transparent
                          remove-stale-transparency
                          update-flavors-for-becoming-named
@@ -148,7 +148,7 @@
 (defn best-element-to-hold-value
   "Return the best element of the object to hold the given value, while
   keeping the object satisfying any positive queries it already
-  satisfied, and avoiding introducing seemingly extraneous connection
+  satisfied, and avoiding introducing a seemingly extraneous connection
   between the value and existing sub-elements."
   [object value]
   (let [;; Only consider forward semantic elements that are not labels.
@@ -242,7 +242,7 @@
   make it the content of each subject. Return the store and the object
   id."
   [store subject-ids name template]
-  (assert (not (generic-name? name)) name)
+  (assert (not (generic-primitive? name)) name)
   (let [order-element (order-element-for-item
                        (id->element (first subject-ids) store) store)
         [store-with-object object-id remainder]
@@ -277,10 +277,10 @@
         ;; it, or we'll make an object with both that and the name
         ;; the user set.
         elements (remove #(and (seq (content->elements % name-label))
-                               (generic-name? (content %)))
+                               (generic-primitive? (content %)))
                          (all-elements object-template))
         [new-store object-ids]
-        (if (generic-name? name)
+        (if (generic-primitive? name)
           (change-object-references-to-new-objects
            store subject-ids
            (make-tree-object (conj elements `(~name (~name-label)))))
@@ -540,62 +540,105 @@
         (add-following-selection-by-ids
          store client-id (concat object-new-ids name-new-ids))))))
 
+(defn- non-blank-primitive?
+  "Return whether the value is a primitive that says something, rather
+  than an id or a blank."
+  [value]
+  (and (not (item-id? value))
+       (not (generic-primitive? value))))
+
+(defn- move-content-into-new-object
+  "Get the subject's content, and remove any name marks it had, It the
+  content was a name, get or make an object with that name. If it
+  wasn't a name, make a new object holding an element with the
+  content. Then set the subject's content to the object.  Return the
+  updated store and the id of the object."
+  [store subject-id]
+  (let [subject (id->entity subject-id store)
+        current (content subject)
+        name-marks (content->elements subject name-label)
+        store (reduce remove-entity-by-id store (map :item-id name-marks))
+        object-template (make-tree-object
+                         [(if (seq name-marks)
+                            `(~current (~name-label))
+                            current)])
+        order-element (order-element-for-item subject store)
+        [store object-id remainder] (update-add-object-with-order
+                                     store object-template
+                                     (content order-element) :after false)
+        store (-> store
+                  (update-source (:item-id order-element) remainder)
+                  (update-directed-id-content-value subject-id object-id))]
+    [store object-id]))
+
 (defn do-make-object
-  "Make a new object, and set the content(s) of the subject element(s)
-  to it. Does nothing to subjects that are not elements or that are an
-  element that gives a name."
+  "Set the content(s) of the subject element(s) to object(s). Does
+  nothing to subjects that are not elements.
+    * If the subject is a name, and the template is 'anything, the new
+      content becomes an object with that name, and the subject
+      element stops being a name.
+    * If the subject is not a name, the template is 'anything, and the
+      subject's current content is a non-blank primitive, it's content
+      becomes a new object that holds an element with the old content.
+  
+    * Otherwise, if the subject is not a name, and doesn't already
+      hold an object, the subject's content becomes a new object
+      matching the template."
   [store {:keys [subject-ids template virtual-object-reference-template
-                 virtual client-id]}]
+                 client-id]}]
   (let [;; Since our subject is an element holding the current
         ;; content, the template we get is typically the template for
         ;; the element as a whole. If the template we are given is an
         ;; element, we're in that case, and we need to use its content
         ;; as our template.
-        template (or virtual-object-reference-template
-                     (cond-> (final-template template)
-                       element? content))
+        content-template (or virtual-object-reference-template
+                             (cond-> (final-template template)
+                               element? content))
         ;; Turn generic templates into objects.
-        template (if (or (nil? template)
-                         (#{'anything 'nothing "" :singular} template))
+        template (if (generic-primitive? content-template)
                    (make-tree-object [])
-                   template)
-        ;; If the template is an object with no name, and this is not
-        ;; a virtual component, and the first subject's content is a
-        ;; non-trivial string, make that string be the name.
-        first-content (directed-id->content-value store (first subject-ids))
-        template (if (and (object? template)
-                          (not virtual)
-                          (empty? (label->elements template name-label))
-                          (string? first-content)
-                          (not= first-content ""))
-                   (add-elements-to-entity
-                    template [`(~first-content (~name-label))])
-                   template)
+                   content-template)
         [store ids-to-select]
         (if (object? template)
           (reduce (fn [[store ids-to-select] subject-id]
-                    (cond
-                      ;; Don't set the content if our subject isn't an
-                      ;; element, or if it is a name.
-                      (or (not (link-id? (store-item-id subject-id)))
-                          (seq (target-source->ids
-                                store subject-id name-label-id)))
-                      [store ids-to-select]
-                      ;; Our content is already an object. But if this
-                      ;; is a virtual component, it may have been
-                      ;; added by the action-data. Don't change it,
-                      ;; but ask for it to be selected.
-                      (object-id? (directed-id->content-value store subject-id))
-                      [store (conj ids-to-select (directed-id->content-value
-                                         store subject-id))]
-                      :else
-                      (let [[s1 object-id]
-                            (adjust-flavors-and-create-entity
-                             template subject-id subject-id :after false store)]
-                        (if (= store
-                               (abandon-problem-changes store s1 subject-id))
-                          [store ids-to-select]
-                          [s1 (conj ids-to-select object-id)]))))
+                    (let [subject (id->entity subject-id store)
+                          current (directed-id->content-value
+                                   store subject-id)]
+                      (cond
+                        ;; Don't set the content if our subject isn't an
+                        ;; element.
+                        (not (link-id? (store-item-id subject-id)))
+                        [store ids-to-select]
+                        ;; A non-blank primitive, or the primitive content
+                        ;; of a name, moves into the new object, but only
+                        ;; for the generic template.
+                        (or (non-blank-primitive? current)
+                            (and (generic-primitive? current)
+                                 (name-element? subject)))
+                        (if (= content-template 'anything)
+                          (let [[store object-id]
+                                (move-content-into-new-object store subject-id)]
+                            [store (conj ids-to-select object-id)])
+                          [store ids-to-select])
+                        ;; Otherwise, don't set the content if our
+                        ;; subject is a name.
+                        (name-element? subject)
+                        [store ids-to-select]
+                        ;; Our content is already an object. But if this
+                        ;; is a virtual component, it may have been
+                        ;; added by the action-data. Don't change it,
+                        ;; but ask for it to be selected.
+                        (object-id? current)
+                        [store (conj ids-to-select current)]
+                        :else
+                        (let [[s1 object-id]
+                              (adjust-flavors-and-create-entity
+                               template subject-id subject-id :after false
+                               store)]
+                          (if (= store
+                                 (abandon-problem-changes store s1 subject-id))
+                            [store ids-to-select]
+                            [s1 (conj ids-to-select object-id)])))))
                   [store []] subject-ids)
           ;; Our template is not an object, and couldn't be converted
           ;; into one. Do nothing.

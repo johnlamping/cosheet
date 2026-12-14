@@ -140,15 +140,14 @@
         a-element (first (matching-elements "a" obj))
         b-element (first (matching-elements "b" obj))]
     ;; Excluding no ids gives the same as semantic-to-tree.
-    (is (check (semantic-to-tree-excluding-elements obj #{})
+    (is (check (semantic-to-tree obj [])
                (as-set (semantic-to-tree obj))))
     ;; Excluding an element's id omits that element.
-    (is (check (semantic-to-tree-excluding-elements
-                obj #{(:item-id a-element)})
+    (is (check (semantic-to-tree obj [(:item-id a-element)])
                (as-set '("top" "b"))))
     ;; Excluding all elements leaves just the content.
-    (is (check (semantic-to-tree-excluding-elements
-                obj #{(:item-id a-element) (:item-id b-element)})
+    (is (check (semantic-to-tree
+                obj [(:item-id a-element) (:item-id b-element)])
                '("top")))))
 
 (deftest labels-test

@@ -128,21 +128,30 @@
       (cond-> tree
         conflux-tree-possible convert-unneeded-conflux-tree-objects))))
 
+(defn remove-elements-fn
+  "Given a function from an entity to its elements, and a seq of element
+  ids, return a function that calls it and removes the elements with
+  those ids, ignoring direction on both sides."
+  [elements-fn element-ids-to-remove]
+  (if (seq element-ids-to-remove)
+    (let [ids-to-remove (set (map store-item-id element-ids-to-remove))]
+      (fn [entity]
+        (remove #(ids-to-remove (store-item-id (:item-id %)))
+                (elements-fn entity))))
+    ;; There is nothing to remove, so as an optimization, we return
+    ;; the elements function unchanged.
+    elements-fn))
+
 (defn semantic-to-tree
   "Given an immutable entity, make a list representation of the
-  semantic information of the entity."
-  [immutable-entity]
-  (internal-semantic-to-tree immutable-entity semantic-elements))
-
-(defn semantic-to-tree-excluding-elements
-  "Like semantic-to-tree, but omits any semantic elements whose ids are
-  in element-ids-to-exclude."
-  [immutable-entity element-ids-to-exclude]
-  (internal-semantic-to-tree
-   immutable-entity
-   (fn [entity]
-     (remove #(element-ids-to-exclude (:item-id %))
-             (semantic-elements entity)))))
+  semantic information of the entity. If element-ids-to-exclude is
+  given, omit any semantic elements whose ids are in it."
+  ([immutable-entity]
+   (semantic-to-tree immutable-entity nil))
+  ([immutable-entity element-ids-to-exclude]
+   (internal-semantic-to-tree
+    immutable-entity
+    (remove-elements-fn semantic-elements element-ids-to-exclude))))
 
 (defn entity->canonical-semantic
   "Return the canonical form of the semantic information for the entity.
@@ -164,21 +173,31 @@
 (defn ordered-semantic-to-tree
   "Given an immutable entity, make a list representation of the
   semantic information of the entity, putting elements in the order that the
-  :order information calls for."
-  [immutable-entity]
-  (internal-semantic-to-tree immutable-entity ordered-semantic-elements))
+  :order information calls for. If element-ids-to-exclude is given,
+  omit any semantic elements whose ids are in it."
+  ([immutable-entity]
+   (ordered-semantic-to-tree immutable-entity nil))
+  ([immutable-entity element-ids-to-exclude]
+   (internal-semantic-to-tree
+    immutable-entity
+    (remove-elements-fn ordered-semantic-elements element-ids-to-exclude))))
 
 (defn object-semantic-to-tree
   "Given an immutable object, make a list representation of its semantic
   information, even if the object is identified. Put elements in the
-  order that the :order information calls for."
-  [immutable-entity]
+  order that the :order information calls for. If element-ids-to-exclude
+  is given, omit any semantic elements whose ids are in it."
   ;; internal-semantic-to-tree wouldn't expand an interned object, so
   ;; do the first expansion here and call internal-semantic-to-tree on
   ;; each of the resulting sub-elements.
-  (->> (ordered-semantic-elements immutable-entity)
-       (map ordered-semantic-to-tree)
-       make-tree-object))
+  ([immutable-entity]
+   (object-semantic-to-tree immutable-entity nil))
+  ([immutable-entity element-ids-to-exclude]
+   (let [elements-fn (remove-elements-fn ordered-semantic-elements
+                                         element-ids-to-exclude)]
+     (->> (elements-fn immutable-entity)
+          (map #(internal-semantic-to-tree % elements-fn))
+          make-tree-object))))
 
 ;;; Selector flavor
 
@@ -286,7 +305,7 @@
 
 (defn selector-non-interned-sub-objects
   "Return the non-interned objects that are reachable from the
-  starting-entity it via selectors. Don't include the starting-entity"
+  starting-entity it via selectors. Don't include the starting-entity."
   [starting-entity]
   (repetition-avoiding-threaded-traverse
    starting-entity

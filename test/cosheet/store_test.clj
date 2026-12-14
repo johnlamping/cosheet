@@ -737,9 +737,10 @@
   (is (not (equivalent-undo-point?
             (update-equivalent-undo-point test-store false)))))
 
-(deftest generic-name?-test
-  (is (generic-name? nil))
-  (is (generic-name? ""))
-  (is (generic-name? 'anything))
-  (is (generic-name? 'nothing))
-  (is (not (generic-name? "Fred"))))
+(deftest generic-primitive?-test
+  (is (generic-primitive? nil))
+  (is (generic-primitive? ""))
+  (is (generic-primitive? 'anything))
+  (is (generic-primitive? 'nothing))
+  (is (generic-primitive? :singular))
+  (is (not (generic-primitive? "Fred"))))

@@ -783,12 +783,15 @@
   ;; created by the action data getter.
   (let [new-store (do-make-object store
                                  (assoc stub-args
-                                        :subject-ids [(:item-id joe-age)]))
+                                        :subject-ids [(:item-id joe-age)]
+                                        :template 'anything))
        new-content-id (id->source new-store (:item-id joe-age))]
     (is (object-id? new-content-id))
     ;; It is a fresh object, not one that was already in the store.
     (is (not (id-known-object? store new-content-id)))
     (is (id-known-object? new-store new-content-id))
+    ;; The old content moved into it.
+    (is (seq (matching-elements 45 (id->entity new-content-id new-store))))
     ;; The new content is queued to be selected.
     (is (check (:ephemeral-data new-store)
                {:following-selection-by-ids [nil [new-content-id]]})))
@@ -798,6 +801,31 @@
     (is (not (do-make-object store
                             (assoc stub-args
                                    :subject-ids [(:item-id age-name)])))))
+  ;; With the generic template, a name's content moves into a new
+  ;; object, as its name, and the subject stops being a name. The new
+  ;; object is fresh, not the object the name was a name of.
+  (let [joe-name-id (:item-id (first (label->elements joe name-label)))
+        ;; The new object takes its order from the subject.
+        [s _] (add-element store joe-name-id `(~unused-orderable :order))
+        new-store (do-make-object s
+                                 (assoc stub-args
+                                        :subject-ids [joe-name-id]
+                                        :template 'anything))
+        new-content-id (id->source new-store joe-name-id)
+        new-object (id->entity new-content-id new-store)]
+    (is (object-id? new-content-id))
+    (is (not (id-known-object? s new-content-id)))
+    (is (check (object-semantic-to-tree new-object [joe-name-id])
+               (make-tree-object
+                [`("Joe" (~(in-different-store name-label new-store)))])))
+    (is (empty? (label->elements (id->entity joe-id new-store) name-label)))
+    (is (check (:ephemeral-data new-store)
+               {:following-selection-by-ids [nil [new-content-id]]})))
+  ;; With any other template, nothing is done for a non-blank primitive.
+  (is (nil? (do-make-object store
+                            (assoc stub-args
+                                   :subject-ids [(:item-id joe-age)]
+                                   :template (make-tree-object ["x"])))))
   ;; Does nothing when the subject is not an element.
   (is (not (do-make-object store
                           (assoc stub-args

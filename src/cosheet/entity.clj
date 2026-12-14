@@ -3,7 +3,7 @@
                       [category-change-calculator :refer [category-change-R]]
                       [reporter-macros :refer [let-R]]
                       [store :refer [link-id? object-id? item-id?
-                                     id->string generic-name?
+                                     id->string generic-primitive?
                                      ;; These are used by entity_impl.clj
                                      ;; when it is working in our namespace.
                                      name-label-id
@@ -457,7 +457,7 @@
   (and (object? immutable-entity)
        (or (id-identified-object? immutable-entity)
            (when-let [names (label->elements immutable-entity name-label)]
-             (some #(not (generic-name? %))
+             (some #(not (generic-primitive? %))
                    (map content names))))))
 
 (defn interned-object?

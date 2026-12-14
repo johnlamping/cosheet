@@ -44,7 +44,6 @@
              [flavors :refer [semantic-element? semantic-elements
                               semantic-to-tree ordered-semantic-to-tree
                               object-semantic-to-tree
-                              semantic-to-tree-excluding-elements
                               entity->canonical-semantic
                               transform-pattern-toward-fixed-term
                               pattern->fixed-term-query
@@ -740,9 +739,8 @@
                        object-template subject-id subject-id :before false
                        s1)]
       (is (check (canonicalize object-template)
-                 (canonicalize (semantic-to-tree-excluding-elements
-                                (id->entity new-id s2)
-                                #{(make-reverse-item-id subject-id)}))))
+                 (canonicalize (semantic-to-tree (id->entity new-id s2)
+                                                 [subject-id]))))
       (is (= (id->source s2 subject-id) new-id))
       (is (transparent? (id->entity subject-id s2))))
     ;; When the subject-id is reverse, the content of the subject is the
@@ -752,8 +750,8 @@
                        object-template (make-reverse-item-id subject-id)
                        subject-id :before false s1)]
       (is (check (canonicalize object-template)
-                 (canonicalize (semantic-to-tree-excluding-elements
-                                (id->entity new-id s2) #{subject-id}))))
+                 (canonicalize (semantic-to-tree (id->entity new-id s2)
+                                                 [subject-id]))))
       (is (= (id->target s2 subject-id) new-id))
       (is (= (id->source s2 subject-id) "subject"))
       (is (not (transparent? (id->entity subject-id s2)))))
@@ -803,9 +801,9 @@
                        holder-id subject-id :before false s1)]
       (is (= (id->source s2 new-id) holder-id))
       (is (check (canonicalize object-template)
-                 (canonicalize (semantic-to-tree-excluding-elements
+                 (canonicalize (semantic-to-tree
                                 (id->entity (id->target s2 new-id) s2)
-                                #{new-id})))))))
+                                [new-id])))))))
 
 (deftest starting-store-test
   (let [s (starting-store "hi")

@@ -375,12 +375,12 @@
           known-object (id-known-object? store id)]
     (or valid-link known-object)))
 
-(defn generic-name?
-  "Return true if the name counts as generic, that is, if it doesn't
-  serve to identify an object."
-  [name]
+(defn generic-primitive?
+  "Return true if the value counts as generic, that is, if, as a name,
+  it doesn't serve to identify an object."
+  [value]
   ;; We have to use contains?, calling the set returns nil for nil.
-  (contains? #{nil "" 'anything 'nothing} name))
+  (contains? #{nil "" 'anything 'nothing :singular} value))
 
 ;;; Note: This must be kept in synch with Entity/interned-object?
 (defn interned-object-id?
@@ -393,5 +393,5 @@
         ;; Has a non-generic name.
         (when-let [name-ids (target-label->ids
                              store item-id (make-item-id "name"))]
-          (some #(not (generic-name? %))
+          (some #(not (generic-primitive? %))
                 (map #(id->source store %) name-ids))))))

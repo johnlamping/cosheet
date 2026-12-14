@@ -11,7 +11,7 @@
                    add-link remove-link declare-ephemeral-id
                    target->ids source->ids id-valid-link?
                    item-id? link-id? object-id? interned-object-id?
-                   generic-name?
+                   generic-primitive?
                    target-label->ids get-new-object-id]]
     [entity :refer [object?
                     object-type-object? non-type-object? universal-object?
@@ -645,7 +645,7 @@
   the new store, the id of the matching object, and the unused part of
   the order."
   [store name fixed-term order position use-bigger]
-  (assert (not (generic-name? name)) name)
+  (assert (not (generic-primitive? name)) name)
   (let [[store id order _]
         (get-or-make-ordered-object-by-name-without-revisiting
          store name fixed-term order position use-bigger {} nil)]

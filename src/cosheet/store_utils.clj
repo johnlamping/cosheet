@@ -2,7 +2,7 @@
   (:require
    (cosheet
     [store :refer [add-link get-new-object-id
-                   generic-name? item-id?
+                   generic-primitive? item-id?
                    id-endpoint->value update-target update-source
                    name-label-id link-type-id object-type-id]]
     [entity :refer [element? object? stored-entity?
@@ -64,7 +64,7 @@
   "Find an object with the given name, and with the type that matches
    the template's type. Never finds an object if the name is generic."
   [store name template]
-  (when (not (generic-name? name))
+  (when (not (generic-primitive? name))
     (let [query (make-tree-object [`(~name (~name-label))])
           matches (matching-items query store)
           filtered (filter (template-type-test template) matches)]
@@ -126,7 +126,7 @@
         ;; The template doesn't have a string id, so it must have a name.
         (let [name (->> (label->elements template name-label)
                         (map content)
-                        (remove generic-name?)
+                        (remove generic-primitive?)
                         first)
               _ (assert name name)]
           (internal-get-or-make-object-by-name

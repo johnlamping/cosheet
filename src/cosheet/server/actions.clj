@@ -177,7 +177,8 @@
   (let [object-template (cond-> (final-template template) element? content)
         object-template (if (object? object-template)
                           object-template
-                          (do (assert #{'anything 'nothing} object-template)
+                          (do (assert (generic-primitive? object-template)
+                                      object-template)
                               (make-tree-object [])))
         slot (best-element-to-hold-value object-template value)]
     (if slot
@@ -574,12 +575,13 @@
 (defn do-make-object
   "Set the content(s) of the subject element(s) to object(s). Does
   nothing to subjects that are not elements.
-    * If the subject is a name, and the template is 'anything, the new
-      content becomes an object with that name, and the subject
-      element stops being a name.
-    * If the subject is not a name, the template is 'anything, and the
-      subject's current content is a non-blank primitive, it's content
-      becomes a new object that holds an element with the old content.
+    * If the subject is a name, and the template is 'anything or
+      :singular, the new content becomes an object with that name, and
+      the subject element stops being a name.
+    * If the subject is not a name, the template is 'anything or
+      :singular, and the subject's current content is a non-blank
+      primitive, it's content becomes a new object that holds an
+      element with the old content.
   
     * Otherwise, if the subject is not a name, and doesn't already
       hold an object, the subject's content becomes a new object
@@ -611,11 +613,11 @@
                         [store ids-to-select]
                         ;; A non-blank primitive, or the primitive content
                         ;; of a name, moves into the new object, but only
-                        ;; for the generic template.
+                        ;; for a generic template.
                         (or (non-blank-primitive? current)
                             (and (generic-primitive? current)
                                  (name-element? subject)))
-                        (if (= content-template 'anything)
+                        (if (#{'anything :singular} content-template)
                           (let [[store object-id]
                                 (move-content-into-new-object store subject-id)]
                             [store (conj ids-to-select object-id)])

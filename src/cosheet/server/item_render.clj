@@ -2,7 +2,7 @@
   (:require
    (cosheet
     [canonical :refer [canonical-set-to-list canonicalize]]
-    [entity :refer [id->updating-entity-R flip-id-direction store-item-id
+    [entity :refer [id->updating-entity-R flip-id-direction
                     content label-element? primitive? object? element?
                     interned-object? universal-object?
                     label-object? name-element? target-entity
@@ -737,7 +737,7 @@
          ;; object's elements.
          (= (canonicalize
              (semantic-to-tree
-              object [(store-item-id (:item-id element))]))
+              object [(:item-id element)]))
             (entity->canonical-semantic
              (all-presumed-interned-in-different-store
               (replace-non-selector-anythings-with-nothing template) nil))))))

@@ -288,6 +288,14 @@
   (content->elements [this content-value]
     "Return the elements with the given content")
 
+  (label->forward-elements [this label]
+    "Return a seq of items for our forward elements with an elaboration
+     with the given label.")
+
+  (label->reverse-elements [this label]
+    "Return a seq of items for our reverse elements with an elaboration
+     with the given label. This is nil for anything but an object.")
+
   (label->elements [this label]
     "Return a seq of items for all our elements with an elaboration with
      the given label.")

@@ -62,6 +62,8 @@
   (all-elements [this] nil)
   (reverse? [this] (reverse-id? item-id))
   (content->elements [this content-value] nil)
+  (label->forward-elements [this label] nil)
+  (label->reverse-elements [this label] nil)
   (label->elements [this label] nil)
   (entity-key [this] (store-item-id item-id)))
 
@@ -148,18 +150,23 @@
                     store content-key underlying-item-id)
                    (map #(id->element % :reverse store))))))))
 
+  (label->forward-elements [this label]
+    (seq (->> (target-label->ids
+               store (store-item-id item-id) (entity-key label))
+              (map #(id->element % store)))))
+
+  (label->reverse-elements [this label]
+    (let [underlying-item-id (store-item-id item-id)]
+      (when (object-id? underlying-item-id)
+        (seq (->> (source-label->ids
+                   store underlying-item-id (entity-key label))
+                  (filter #(let [target (id->target store %)]
+                             (or (object-id? target) (symbol? target))))
+                  (map #(id->element % :reverse store)))))))
+
   (label->elements [this label]
-    (let [underlying-item-id (store-item-id item-id)
-          label-key (entity-key label)]
-      (seq (cond-> (->> (target-label->ids
-                         store underlying-item-id label-key)
-                        (map #(id->element % store)))
-             (object-id? underlying-item-id)
-             (concat (->> (source-label->ids
-                           store underlying-item-id label-key)
-                          (filter #(let [target (id->target store %)]
-                                     (or (object-id? target) (symbol? target))))
-                          (map #(id->element % :reverse store))))))))
+    (seq (concat (label->forward-elements this label)
+                 (label->reverse-elements this label))))
 
   (entity-key [this]
     (store-item-id item-id)))
@@ -266,25 +273,28 @@
                      (for [element-id reverse-element-ids]
                        (id->element element-id :reverse store)))))))
 
+  (label->forward-elements [this label]
+    (let-R [element-ids (target-label->ids
+                         store (store-item-id item-id) (entity-key label))]
+      (seq (for [element-id element-ids]
+             (id->element element-id store)))))
+
+  (label->reverse-elements [this label]
+    (let [underlying-item-id (store-item-id item-id)]
+      (when (object-id? underlying-item-id)
+        (let-R [element-ids (source-label->ids
+                             store underlying-item-id (entity-key label))
+                targets (seq-R (map #(id->target store %) element-ids))]
+          (seq (->> (map vector element-ids targets)
+                    (keep (fn [[element-id target]]
+                            (when (or (object-id? target) (symbol? target))
+                              element-id)))
+                    (map #(id->element % :reverse store))))))))
+
   (label->elements [this label]
-    (let [underlying-item-id (store-item-id item-id)
-          label-key (entity-key label)]
-      (let-R [element-ids (target-label->ids
-                           store underlying-item-id label-key)]
-        (let [forward-elements (seq (for [element-id element-ids]
-                                      (id->element element-id store)))]
-          (if (object-id? underlying-item-id)
-            (let-R [element-ids (source-label->ids
-                                 store underlying-item-id label-key)
-                    targets (seq-R (map #(id->target store %) element-ids))]
-              (seq (concat
-                   forward-elements
-                   (->> (map vector element-ids targets)
-                        (keep (fn [[element-id target]]
-                                (when (or (object-id? target) (symbol? target))
-                                  element-id)))
-                        (map #(id->element % :reverse store))))))
-            forward-elements)))))
+    (let-R [forwards (label->forward-elements this label)
+            reverses (label->reverse-elements this label)]
+      (seq (concat forwards reverses))))
 
   (entity-key [this]
     (store-item-id item-id)))
@@ -336,12 +346,16 @@
     (seq (filter #(equivalent-entities? content-value (content %))
                  (forward-elements this))))
 
-  (label->elements [this label]
+  (label->forward-elements [this label]
     (seq (filter (fn [element]
                    (some #(and (label-element? %)
                                (equivalent-entities? label (content %)))
                          (forward-elements element)))
                  (forward-elements this))))
+
+  (label->reverse-elements [this label] nil)
+
+  (label->elements [this label] (label->forward-elements this label))
 
   (entity-key [this]
     this))
@@ -383,6 +397,12 @@
     (seq (filter #(equivalent-entities? content-value (content %))
                  (all-elements this))))
 
+  (label->forward-elements [this label]
+    (seq (remove reverse? (label->elements this label))))
+
+  (label->reverse-elements [this label]
+    (seq (filter reverse? (label->elements this label))))
+
   (label->elements [this label]
     (seq (filter (fn [element]
                    (some #(and (label-element? %)
@@ -408,6 +428,8 @@
   (all-elements [this] nil)
   (reverse? [this] false)
   (content->elements [this content-value] nil)
+  (label->forward-elements [this label] nil)
+  (label->reverse-elements [this label] nil)
   (label->elements [this label] nil)
   (entity-key [this] this)
   
@@ -422,6 +444,8 @@
   (all-elements [this] nil)
   (reverse? [this] false)
   (content->elements [this content-value] nil)
+  (label->forward-elements [this label] nil)
+  (label->reverse-elements [this label] nil)
   (label->elements [this label] nil)
   (entity-key [this] this)
   
@@ -436,6 +460,8 @@
   (all-elements [this] nil)
   (reverse? [this] false)
   (content->elements [this content-value] nil)
+  (label->forward-elements [this label] nil)
+  (label->reverse-elements [this label] nil)
   (label->elements [this label] nil)
   (entity-key [this] this)
   
@@ -450,6 +476,8 @@
   (all-elements [this] nil)
   (reverse? [this] false)
   (content->elements [this content-value] nil)
+  (label->forward-elements [this label] nil)
+  (label->reverse-elements [this label] nil)
   (label->elements [this label] nil)
   (entity-key [this] this)
   
@@ -464,6 +492,8 @@
   (all-elements [this] nil)
   (reverse? [this] false)
   (content->elements [this content-value] nil)
+  (label->forward-elements [this label] nil)
+  (label->reverse-elements [this label] nil)
   (label->elements [this label] nil)
   (entity-key [this] this)
   
@@ -478,6 +508,8 @@
   (all-elements [this] nil)
   (reverse? [this] false)
   (content->elements [this content-value] nil)
+  (label->forward-elements [this label] nil)
+  (label->reverse-elements [this label] nil)
   (label->elements [this label] nil)
   (entity-key [this] this)
 
@@ -492,6 +524,8 @@
   (all-elements [this] nil)
   (reverse? [this] false)
   (content->elements [this content-value] nil)
+  (label->forward-elements [this label] nil)
+  (label->reverse-elements [this label] nil)
   (label->elements [this label] nil)
   (entity-key [this] this))
 

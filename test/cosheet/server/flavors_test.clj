@@ -161,7 +161,7 @@
     (is (= (set non-labels) #{a b}))
     (is (= (set labels) #{c d}))))
 
-(deftest selector-semantic-to-tree-test
+(deftest selector-to-tree-test
   (let [unmarked (make-tree-object
                   [`("x" (~o1 :order))
                    `(~(make-tree-object [`("y" (~name-label) (~o2 :order))])
@@ -171,16 +171,17 @@
         ;; An unmarked element is left out.
         [s2 _] (add-element s1 id `("z" (~o4 :order)))
         ;; A marked element from another object, seen in reverse from
-        ;; this one, is left out too, since its :selector isn't :reverse.
+        ;; this one, is left out too, since its mark is :forward-selector,
+        ;; not :reverse-selector.
         [s3 other-id] (add-object s2 (make-tree-object
                                       [`("other" (~o5 :order))]))
         y-object (find-object-by-name s3 "y" (make-tree-object nil))
         [s4 link-id] (add-link s3 other-id (:item-id y-object))
-        [s5 _] (add-element s4 link-id selector-mark)
+        [s5 _] (add-element s4 link-id forward-selector-mark)
         object (id->object id s5)]
     (is (seq (matching-elements "z" object)))
     ;; The named "y" object is interned, so it is not expanded.
-    (is (check (canonicalize (selector-semantic-to-tree object))
+    (is (check (canonicalize (selector-to-tree object))
                (canonicalize (make-tree-object ["x" `(~y-object)]))))))
 
 (deftest updating-selector-immutable-test
@@ -198,7 +199,7 @@
         selector-R (updating-selector-immutable (id->object outer-id ms))
         plain-R (updating-immutable (id->object outer-id ms))
         tree (fn [r]
-               (canonicalize (selector-semantic-to-tree
+               (canonicalize (selector-to-tree
                               (reporter-value-or-invalid r))))
         expected (fn [inner-elements]
                    (canonicalize (make-tree-object
@@ -352,11 +353,11 @@
 (deftest selector?-test
   (let [[s1 selector-root-id] (add-isolated-element
                                (starting-store "starting-tab")
-                               `("thing" ~selector-mark
-                                         ("child" (1 :order)
-                                                  ("grandchild" ~selector-mark)
-                                                  ~selector-mark)
-                                 (~(make-tree-object [4 selector-mark])
+                               `("thing" ~forward-selector-mark
+                                 ("child" (1 :order)
+                                  ("grandchild" ~forward-selector-mark)
+                                  ~forward-selector-mark)
+                                 (~(make-tree-object [4 object-selector-mark])
                                   "object")))
         [s non-selector-root-id] (add-isolated-element
                                   s1
@@ -383,16 +384,17 @@
     (compute cd)
     (let [first-tab (id->entity
                      (first (reporter-value-or-invalid ordered-tab-ids)) s)]
-      (is (selector? (content (first (label->elements (tab-topic first-tab)
-                                                      :row-condition))))))
-    (is (selector? selector-root))
-    (is (selector? selector-child))
-    (is (selector? selector-grandchild))
-    (is (selector? selector-object))
-    (is (not (selector? non-selector-root)))
-    (is (not (selector? non-selector-child)))
-    (is (not (selector? non-selector-grandchild)))
-    (is (not (selector? non-selector-object)))))
+      (is (object-selector?
+           (content (first (label->elements (tab-topic first-tab)
+                                            :row-condition))))))
+    (is (forward-selector? selector-root))
+    (is (forward-selector? selector-child))
+    (is (forward-selector? selector-grandchild))
+    (is (object-selector? selector-object))
+    (is (not (forward-selector? non-selector-root)))
+    (is (not (forward-selector? non-selector-child)))
+    (is (not (forward-selector? non-selector-grandchild)))
+    (is (not (object-selector? non-selector-object)))))
 
 (deftest fixed-term-to-template-test
   ;; nil becomes the replacement, (nil :order) elements and negations
@@ -436,11 +438,12 @@
   (is (check (add-non-selector-to-fixed-term
               (make-tree-object [`(~(link-type-object "hi"))]))
              (make-tree-object [`(~(link-type-object "hi"))
-                                (make-not-query selector-mark)])))
+                                (make-not-query object-selector-mark)])))
   (is (check (add-non-selector-to-fixed-term
               `(nil (~(link-type-object "hi"))))
              `(nil (~(link-type-object "hi"))
-                   ~(make-not-query selector-mark)))))
+                   ~(make-not-query forward-selector-mark)
+                   ~(make-not-query reverse-selector-mark)))))
 
 (deftest mark-template-as-selector-test
   (let [template (make-tree-object
@@ -449,26 +452,27 @@
                    `(~(make-tree-object [`("Fred" (~name-label))]))])]
     (is (check (mark-template-as-selector template)
                (make-tree-object
-                ['("age" ("years" :selector) :selector)
+                ['("age" ("years" :forward-selector) :forward-selector)
                  (make-tree-element
-                  (make-tree-object ['(1 :selector) :selector])
-                  [:selector]
+                  (make-tree-object ['(1 :forward-selector) :object-selector])
+                  [:reverse-selector]
                   :reverse)
                  ;; The "Fred" object should not be marked as a selector,
                  ;; since it is named.
-                 `(~(make-tree-object [`("Fred" (~name-label))]) :selector)
-                 :selector]))))
+                 `(~(make-tree-object [`("Fred" (~name-label))])
+                   :forward-selector)
+                 :object-selector]))))
   ;; A primitive template becomes a marked element.
   (is (check (mark-template-as-selector 'anything)
-             `(~'anything ~selector-mark)))
-  (is (check (mark-template-as-selector "") `("" ~selector-mark)))
+             `(~'anything ~forward-selector-mark)))
+  (is (check (mark-template-as-selector "") `("" ~forward-selector-mark)))
   ;; A non-semantic element is not marked, and its sub-elements are not
   ;; visited, so a semantic sub-element it contains is left unmarked.
   (is (check (mark-template-as-selector
               (make-tree-object [`(:tag ("deep" "leaf"))]))
              (make-tree-object
               ['(:tag ("deep" "leaf"))
-               :selector])))
+               :object-selector])))
   ;; The traversal uses repetition-avoiding-threaded-traverse, so it
   ;; terminates on a template that shares an object across paths. Here a,
   ;; carrying "x", is referenced twice from b: once as z's content and
@@ -478,15 +482,15 @@
         template (to-tree (id->object b-id cyclic-shared-store))
         a (make-conflux-tree-object
            (make-tree-id 1)
-           ['("x" :selector) :selector])
-        a-ref (make-conflux-tree-object (make-tree-id 1) [:selector])]
+           ['("x" :forward-selector) :object-selector])
+        a-ref (make-conflux-tree-object (make-tree-id 1) [:object-selector])]
     (is (check (mark-template-as-selector template)
                (as-set
                 (make-tree-object
-                 [`("z" (~a :selector) :selector)
-                  '("y" :selector)
-                  (make-tree-element a-ref [:selector] :reverse)
-                  :selector]))))))
+                 [`("z" (~a :forward-selector) :forward-selector)
+                  '("y" :forward-selector)
+                  (make-tree-element a-ref [:reverse-selector] :reverse)
+                  :object-selector]))))))
 
 (deftest replace-non-selector-anythings-with-nothing-test
   (is (= (replace-non-selector-anythings-with-nothing 'anything) 'nothing))
@@ -504,16 +508,18 @@
                [(make-tree-element 'anything ["x"] :reverse)]))
              (make-tree-object
               [(make-tree-element 'nothing ["x"] :reverse)])))
-  ;; An entity marked :selector is left alone, including its parts.
+  ;; An entity marked as a selector is left alone, including its parts.
   (is (check (canonicalize
               (replace-non-selector-anythings-with-nothing
-               `(~'anything (~'anything ~selector-mark (~'anything 3)) "x")))
+               `(~'anything (~'anything ~forward-selector-mark (~'anything 3))
+                 "x")))
              (canonicalize
-              `(~'nothing (~'anything ~selector-mark (~'anything 3)) "x")))))
+              `(~'nothing (~'anything ~forward-selector-mark (~'anything 3))
+                "x")))))
 
 (deftest transparent?-test
   (is (transparent? `("x" ~transparent-mark)))
-  (is (not (transparent? `("x" ~selector-mark)))))
+  (is (not (transparent? `("x" ~forward-selector-mark)))))
 
 (deftest transparency-allowed-to?-test
   (let [s0 (add-universal-objects (new-element-store))
@@ -548,8 +554,9 @@
                       (~label) "b"))))
     ;; A selector is left unchanged, down through its elements.
     (is (check (canonicalize (make-object-holders-transparent
-                             `("a" (~inner ~selector-mark (~inner)))))
-               (canonicalize `("a" (~inner ~selector-mark (~inner))))))
+                             `("a" (~inner ~forward-selector-mark (~inner)))))
+               (canonicalize
+                `("a" (~inner ~forward-selector-mark (~inner))))))
     ;; An already transparent holder is not marked again.
     (is (check (canonicalize (make-object-holders-transparent
                              `("a" (~inner ~transparent-mark))))

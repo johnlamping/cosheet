@@ -58,7 +58,8 @@
              [flavors :refer [entity->canonical-semantic semantic-elements
                               semantic-to-tree object-semantic-to-tree
                               pattern->fixed-term-query
-                              selector? selector-mark
+                              object-selector? forward-selector?
+                              forward-selector-mark
                               transparent? transparent-mark
                               mark-template-as-selector
                               replace-non-selector-anythings-with-nothing]]
@@ -95,7 +96,7 @@
                           `(~'anything (~c2-label))]))
 (def table-list (add-order-elements
                  `(:x
-                   ~selector-mark
+                   ~forward-selector-mark
                    (~(mark-template-as-selector
                       (make-tree-object row-condition-elements))
                     :row-condition)
@@ -347,9 +348,10 @@
   ;; Test that setting a column to 'anything does nothing.
   (let [[store columns-id] (add-isolated-element
                             store
-                            `(~'anything :column-headers ~selector-mark
-                              (~'anything ~selector-mark
-                               (~name-label (~o1 :order) ~selector-mark)
+                            `(~'anything :column-headers ~forward-selector-mark
+                              (~'anything ~forward-selector-mark
+                               (~name-label (~o1 :order)
+                                ~forward-selector-mark)
                                (~o1 :order))))
         columns (id->entity columns-id store)
         column1 (first (matching-elements `(~'anything (~name-label))
@@ -364,15 +366,15 @@
   ;; Giving a selector object's generic name real content makes it
   ;; uniquely identified, so it stops being a selector.
   (let [[s1 name-id] (add-element store jane-id
-                                  `(~'anything (~name-label) ~selector-mark
-                                    (~o5 :order)))
+                                  `(~'anything (~name-label)
+                                    ~forward-selector-mark (~o5 :order)))
         new-store (do-set-content s1 (assoc stub-args
                                             :subject-ids [name-id]
                                             :from "" :to "Fred"))
         new-jane (id->entity jane-id new-store)]
     (is (uniquely-identified-object? new-jane))
-    (is (not (selector? new-jane)))
-    (is (not (selector? (id->entity (:item-id jane-age) new-store)))))
+    (is (not (object-selector? new-jane)))
+    (is (not (forward-selector? (id->entity (:item-id jane-age) new-store)))))
   ;; A reverse element's content is the target of its link. Setting it
   ;; to text makes a new object holding the text, and re-points the
   ;; target to that object.
@@ -439,15 +441,16 @@
           object (content (id->entity header-id new-store))
           name-element (first (label->elements object name-label))]
       (is (object-id? (id->source new-store header-id)))
-      (is (selector? object))
+      (is (object-selector? object))
       (is (= (content name-element) ""))
-      (is (selector? name-element)))
+      (is (forward-selector? name-element)))
     ;; A non-generic name on a selector makes a non-selector object.
     (let [new-store (run [header-id] "Fred")
           object (content (id->entity header-id new-store))]
       (is (uniquely-identified-object? object))
-      (is (not (selector? object)))
-      (is (not (selector? (first (label->elements object name-label))))))
+      (is (not (object-selector? object)))
+      (is (not (forward-selector?
+                (first (label->elements object name-label))))))
     ;; A generic name gives each subject its own object, marked as a
     ;; selector when that subject is.
     (let [label-id (:item-id joe-age-label)
@@ -456,8 +459,8 @@
           label-object (content (id->entity label-id new-store))]
       (is (object-id? (id->source new-store label-id)))
       (is (not= (:item-id header-object) (:item-id label-object)))
-      (is (selector? header-object))
-      (is (not (selector? label-object)))
+      (is (object-selector? header-object))
+      (is (not (object-selector? label-object)))
       (is (= (content (first (label->elements label-object name-label))) "")))
     ;; A template whose generic name is 'anything, as a label template
     ;; has, gives the object only the name that was set.
@@ -762,8 +765,8 @@
                                                :subject-ids [jane-name-id]))
         new-jane (id->entity jane-id new-store)]
     (is (uniquely-identified-object? new-jane))
-    (is (not (selector? new-jane)))
-    (is (not (selector? (id->entity (:item-id jane-age) new-store))))
+    (is (not (object-selector? new-jane)))
+    (is (not (forward-selector? (id->entity (:item-id jane-age) new-store))))
     (is (= (id->source new-store (:item-id jane-age)) 'nothing)))
   ;; Naming an object held by a transparent element removes the mark.
   (let [[s0 object-id] (add-object store
@@ -915,7 +918,7 @@
   ;; Test that deleting the only element of a column does nothing.
   (let [[store columns-id] (add-isolated-element
                             store
-                            `(~'anything :column-headers ~selector-mark
+                            `(~'anything :column-headers ~forward-selector-mark
                               (~'anything
                                (~name-label (~o1 :order))
                                (~o1 :order))))

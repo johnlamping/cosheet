@@ -20,9 +20,10 @@
                           merge-classes]]
     [reporter-macros :refer [let-R]])
    (cosheet.server
-    [flavors :refer [semantic-elements selector-semantic-elements
+    [flavors :refer [semantic-elements selector-elements
                      semantic-label-elements semantic-to-tree
-                     entity->canonical-semantic selector? transparent?
+                     entity->canonical-semantic selector? object-selector?
+                     transparent?
                      replace-non-selector-anythings-with-nothing]]
     [hierarchy :refer [replace-hierarchy-leaves-by-nodes
                        hierarchy-node-descendants
@@ -787,8 +788,8 @@
                     ;; forward. Otherwise, show it abridged, with any or
                     ;; all elements omitted.
                     unabridged (if (selector? element)
-                                 (selector? contents)
-                                 (and (not (selector? contents))
+                                 (object-selector? contents)
+                                 (and (not (object-selector? contents))
                                       (transparent? element)
                                       (not (reverse? element))))]
                 (item-component contents
@@ -868,11 +869,11 @@
   "Return the semantic elements of the entity that should be displayed:
   all of them except any whose content is a universal object. For a
   selector, those are only the elements that are also selectors, with
-  a direction matching the one recorded in their :selector."
+  a direction matching the one recorded in their selector mark."
   [entity]
   (remove #(universal-object? (content %))
           (if (selector? entity)
-            (selector-semantic-elements entity)
+            (selector-elements entity)
             (semantic-elements entity))))
 
 (defn element-DOM

@@ -20,7 +20,8 @@
                                   table-row-condition-object
                                   column-header-template
                                   unspecified-column-header-template]]
-             [flavors :refer [semantic-to-tree semantic-elements selector-mark
+             [flavors :refer [semantic-to-tree semantic-elements
+                              forward-selector-mark
                               selector-object-semantic-to-tree
                               pattern->fixed-term-query
                               selector->fixed-term-query
@@ -158,7 +159,7 @@
   (let-R [row-condition-object (id->updating-entity-R relative-id store)]
     (let [condition-elements (semantic-elements row-condition-object)
           spec-down (assoc (select-keys spec inherited-specification-keys)
-                           :template `(~'anything ~selector-mark)
+                           :template `(~'anything ~forward-selector-mark)
                            :width 0.75)
           last-item (last (ordered-entities
                            (remove label-element? condition-elements)))

@@ -16,7 +16,8 @@
                     identity-post-fn threaded-traverse
                     repetition-avoiding-threaded-traverse
                     mutable-entity? store-item-id in-different-store
-                    stored-entity?]]
+                    stored-entity? label->forward-elements
+                    label->reverse-elements]]
     [store :refer [id-known?]]
     [query :refer [make-not-query make-variable-query special-form?
                    variable-query? variable-name variable-qualifier
@@ -201,42 +202,131 @@
 
 ;;; Selector flavor
 
-;;; In the store, an entity is marked as a selector if it is intended
-;;; to be used as a query. This means that it should typically not be
-;;; returned as the result of a query. For example, a table's row
-;;; condition shouldn't be returned as one of the rows of a table. And
-;;; even part of a row condition shouldn't be returned for a query
-;;; that is looking for that part.
+;;; Some entities are descriptions of user queries, rather than
+;;; ordinary data. In particular, they should normally not be returned
+;;; as the result of queries. For example, a table's row condition is
+;;; an entity, which can be edited like any other, but it's
+;;; description of query; it shouldn't be returned as one of the rows
+;;; of its table. And even a sub-part of that row condition should
+;;; normally not be returned for a query that would otherwise match
+;;; it.
 
-;;; An entity is a selector if and only if it is marked with :selector.
+;;; These entities are called selectors. Since they are queries, all
+;;; their parts will be semantic; that's what user queries search
+;;; over. In the store, each item that is part of a query is marked
+;;; with a special tag. A selector link only participates in the query
+;;; in a single direction, and its tag indicates which direction that
+;;; is. The tags and what their items represent are:
+;;;    :object-selector, an object
+;;;    :forward-selector, a forward element
+;;;    :reverse-selector, a reverse element
+;;; In addition, the item corresponding to the root of the over all
+;;; query is marked with :query.
+
+;;; The query consists of everything reachable from the root, by
+;;; following selector links in the indicated directions, and
+;;; continuing through contents that are uninterned objects (and which
+;;; must be marked as selector). But the traversal does not proceed
+;;; past primitives or named objects. Selector items are never allowed
+;;; to connect to semantic items that are not selectors, except for
+;;; named objects, which must not be selectors.
+
+;;; The direction information allows resolving what would otherwise be
+;;; ambiguous situations, like knowing which links connecting with an
+;;; object are part of its entity in the query, vs which hold that
+;;; entity in the query. And they allow finding the root entity of a
+;;; query.
+
+;;; While the elements of a query form a directed graph, that graph
+;;; can still have sharing or loops. They indicate variables in the
+;;; underlying query. The root of the query can be identified, even
+;;; when when it occurs in a loop, by its :query tag.
 
 ;;; Selector marks may only be added when an entity is first created,
-;;; never aftwerwards.  And named objects may never be marked as
-;;; selectors; if an object gains a name, any selector marking it had
-;;; must be removed.
+;;; never aftwerwards. And named objects may never be marked as
+;;; selectors; if a selector object gains a name, a non-selector
+;;; interned object is created, and replaces the selector object in
+;;; the query.
 
-;;; Since a new entity can only create a loop by referencing an
-;;; interned object, and interned objects can never be selectors,
-;;; selector entities can never form loops. This accords with the
-;;; intent that selectors indicate specific queries; the query will be
-;;; everything reachable via selectors from its starting id.
+;;; A query may be associated with follow-up queries, which are
+;;; independent queries intended to match elements of the result of a
+;;; query, whether or not those elements participated in the match of
+;;; the main query. For example, the columns of a table are each
+;;; follow-up queries of its row query, because they match elements of
+;;; the row.
 
-(def selector-mark
-  "The element that marks an entity as a selector."
-  '(:selector))
+;;; There are two kinds of follow-up queries, depending on whether
+;;; they match elements of the matches of the main query or match
+;;; elements of the content of matches of the main query. A follow-up
+;;; query is marked with :query, as well, but also has a
+;;; :subsidiary-query, or content-subsidiary-query tag on its :query
+;;; tag, indicating which kind of follow-up query it is. Follow-Up
+;;; queries will always be elements, but they don't count as selector
+;;; links of their main query. In other words, their selector markings
+;;; belong to their query, not to the containing query. Further, no
+;;; links, besides the follow-up query element itself, may go between
+;;; the follow-up query and its main query.
+
+;;; While user queries usually shouldn't match against selectors, they
+;;; do need to when the user wants to edit many similar items with a
+;;; single change. In case similar queries need to be edited too to
+;;; keep matching the data items after user edits. For purposes of
+;;; these matches, the direction of elements in a query is irrelevant,
+;;; because the direction the user if viewing an element from doesn't
+;;; have to be the same as the direction from which a query matches
+;;; it. In addition these matches may span between a query and its
+;;; follow-up query.
+
+(def object-selector-mark
+  "The element that marks an object as a selector."
+  '(:object-selector))
+
+(def forward-selector-mark
+  "The element that marks a forward element as a selector."
+  '(:forward-selector))
+
+(def reverse-selector-mark
+  "The element that marks a reverse element as a selector."
+  '(:reverse-selector))
 
 (defn selector-marked-elements
-  "Return the entity's elements that are selector marks."
+  "Return the entity's elements that are selector marks of any kind."
   [entity]
-  (content->elements entity :selector))
+  (concat (content->elements entity :object-selector)
+          (content->elements entity :forward-selector)
+          (content->elements entity :reverse-selector)))
+
+(defn object-selector?
+  "Return whether the entity is an object marked as a selector."
+  [entity]
+  (and (object? entity)
+       (seq (content->elements entity :object-selector))))
+
+(defn forward-selector?
+  "Return whether the entity is a forward element marked as a forward
+  selector."
+  [entity]
+  (and (element? entity)
+       (not (reverse? entity))
+       (seq (content->elements entity :forward-selector))))
+
+(defn reverse-selector?
+  "Return whether the entity is a reverse element marked as a reverse
+  selector."
+  [entity]
+  (and (element? entity)
+       (reverse? entity)
+       (seq (content->elements entity :reverse-selector))))
 
 (defn selector?
   "Return whether the entity is a selector."
   [entity]
-  (seq (selector-marked-elements entity)))
+  (or (object-selector? entity)
+      (forward-selector? entity)
+      (reverse-selector? entity)))
 
 (defn mark-template-as-selector
-  "Return the template with a selector marking added to it and,
+  "Return the template with a selector markings added to it and,
   recursively, to each of its semantic elements and non-identified,
   non-interned objects."
   [template]
@@ -244,7 +334,7 @@
     ;; Our recursion doesn't touch primitives, because it will have
     ;; marked their holders as selectors. So if we start with a bare
     ;; primitive, we have to handle it specially.
-    (make-tree-element template [selector-mark])
+    (make-tree-element template [forward-selector-mark])
     (convert-unneeded-conflux-tree-objects
      (first
       (repetition-avoiding-threaded-traverse
@@ -256,7 +346,10 @@
            [entity caller-data]
            [[:entity/do-not-process entity] caller-data]))
        (fn [_ assembled _ caller-data]
-         [(add-elements-to-entity assembled [selector-mark])
+         [(add-elements-to-entity
+           assembled [(cond (object? assembled) object-selector-mark
+                            (reverse? assembled) reverse-selector-mark
+                            :else forward-selector-mark)])
           caller-data])
        nil)))))
 
@@ -278,27 +371,34 @@
      identity-post-fn
      nil))))
 
-(defn selector-semantic-elements
+(defn selector-elements
   "Return the semantic elements of an entity that are selectors."
   [entity]
-  (filter selector? (semantic-elements entity)))
+  (concat (label->forward-elements entity :forward-selector)
+          (label->reverse-elements entity :reverse-selector)))
+
+(defn entity-with-only-selector-elements
+  "Return a shallow tree copy of the entity holding only its selector
+  elements."
+  [entity]
+  (if (object? entity)
+    (make-tree-object (selector-elements entity))
+    (make-tree-element (content entity)
+                       (selector-elements entity)
+                       (entity-direction entity))))
 
 (defn selector-sub-entities
   "Returns the selector entities, starting from the given one, that are
-  reachable via selectors. For this one function, the starting entity
-  may be an interned object, in the process of getting its selector
-  mark removed."
+  reachable via selectors. We include a starting entity that is an
+  interned object, if it is also marked as a selector - presumably
+  because it is in the process of getting its selector marking
+  removed."
   [entity]
   (repetition-avoiding-threaded-traverse
-   ;; The traversal doesn't descend into interned objects. But the
-   ;; starting object may have just become interned, so start from
-   ;; a tree copy of its elements.
-   (if (interned-object? entity)
-     (make-tree-object (all-elements entity))
-     entity)
+   entity
    (fn [_ entity _ entities]
      (if (selector? entity)
-       [entity (conj entities entity)]
+       [(entity-with-only-selector-elements entity) (conj entities entity)]
        [:entity/omit entities]))
    nil
    []))
@@ -310,15 +410,15 @@
   (repetition-avoiding-threaded-traverse
    starting-entity
    (fn [_ entity _ objects]
-     (cond (not (selector? entity))
-           [:entity/omit objects]
-           (and (stored-entity? entity)
-                (object? entity)
-                (not (interned-object? entity))
-                (not= entity starting-entity))
-           [entity (conj objects entity)]
-           :else
-           [entity objects]))
+     (if (selector? entity)
+       [(entity-with-only-selector-elements entity)
+        (cond-> objects
+          (and (stored-entity? entity)
+               (object? entity)
+               (not (interned-object? entity))
+               (not= entity starting-entity))
+          (conj entity))]
+       [:entity/omit objects]))
    nil
    []))
 
@@ -340,7 +440,7 @@
         (in-different-store entity immutable-store)))
     entity))
 
-(defn selector-semantic-to-tree
+(defn selector-to-tree
   "Like semantic-to-tree, but only includes entities that are
   selectors. If an object that isn't a selector is encountered as a
   content, it will appear in the tree, but with no elements."
@@ -348,24 +448,24 @@
   (internal-semantic-to-tree immutable-entity
                              (fn [entity]
                                (when (selector? entity)
-                                 (selector-semantic-elements entity)))))
+                                 (selector-elements entity)))))
 
-(defn ordered-selector-semantic-elements
+(defn ordered-selector-elements
   "Return the selector semantic elements of an entity, in the order that
   their :order information calls for."
   [entity]
-  (ordered-entities (selector-semantic-elements entity)))
+  (ordered-entities (selector-elements entity)))
 
 (defn selector-object-semantic-to-tree
   "Like object-semantic-to-tree, but only includes entities that are
   selectors."
   [immutable-entity]
-  (->> (ordered-selector-semantic-elements immutable-entity)
+  (->> (ordered-selector-elements immutable-entity)
        (map (fn [element]
               (internal-semantic-to-tree
                element
                (fn [entity] (when (selector? entity)
-                              (ordered-selector-semantic-elements entity))))))
+                              (ordered-selector-elements entity))))))
        make-tree-object))
 
 ;;; Transparency flavor
@@ -544,7 +644,7 @@
   [selector-entity]
   (assert (selector? selector-entity) selector-entity)
   (-> selector-entity
-      selector-semantic-to-tree
+      selector-to-tree
       (transform-pattern-toward-fixed-term {})))
 
 (defn selector->fixed-term-with-negations
@@ -555,7 +655,7 @@
   [selector-entity]
   (assert (selector? selector-entity) selector-entity)
   (-> selector-entity
-      selector-semantic-to-tree
+      selector-to-tree
       (transform-pattern-toward-fixed-term {:require-not-type true})))
 
 (defn pattern->fixed-term-query
@@ -573,17 +673,23 @@
   "Given an selector entity, turn it into a fixed-term query."
   [selector-entity]
   (assert (selector? selector-entity) selector-entity)
-  (pattern->fixed-term-query (selector-semantic-to-tree selector-entity)))
+  (pattern->fixed-term-query (selector-to-tree selector-entity)))
 
 
 (defn add-non-selector-to-fixed-term
   "Given a fixed-term pattern, return a pattern that additionally
-  requires that the matched item not have a (:selector) element. This
-  doesn't guarantee that no sub-entities of a selector are found. So
-  callers to this should generally filter the results to make sure
-  they are not selectors."
+  requires that the matched item not have the selector mark for its
+  kind: the object mark if the pattern is an object, otherwise either
+  element mark. This doesn't guarantee that no sub-entities of a
+  selector are found. So callers to this should generally filter the
+  results to make sure they are not selectors."
   [pattern]
-  (add-elements-to-entity pattern [(make-not-query selector-mark)]))
+  (add-elements-to-entity pattern
+                          (map make-not-query
+                               (if (object? pattern)
+                                 [object-selector-mark]
+                                 [forward-selector-mark
+                                  reverse-selector-mark]))))
 
 (defn fixed-term-to-template
   "Given a fixed-term, turn it into a template by removing any (nil :order),

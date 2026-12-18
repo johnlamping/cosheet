@@ -52,8 +52,8 @@
                          order-element-for-item furthest-item]]
     [flavors :refer [semantic-element? orderable-entity? semantic-elements
                      internal-semantic-to-tree semantic-to-tree
-                     selector-semantic-elements selector-semantic-to-tree
-                     selector? selector-mark selector-marked-elements
+                     selector? object-selector? object-selector-mark
+                     forward-selector-mark selector-marked-elements
                      transparent? transparency-allowed-to?
                      transparent-mark transparent-mark-elements
                      mark-template-as-selector
@@ -195,7 +195,7 @@
 
 (defn modify-to-non-selector
   "Update the store so that the entity with the given id is no longer a
-  selector: remove its :selector markings and replace its 'anything
+  selector: remove its selector markings and replace its 'anything
   contents with 'nothing."
   [store id]
   (reduce (fn [store entity]
@@ -258,7 +258,8 @@
   [store renamed-object-id]
   (let [object (id->entity renamed-object-id store)]
     (-> store
-        (cond-> (and (selector? object) (uniquely-identified-object? object))
+        (cond-> (and (object-selector? object)
+                     (uniquely-identified-object? object))
           (modify-to-non-selector renamed-object-id))
         (remove-stale-holder-transparency renamed-object-id))))
 
@@ -723,8 +724,8 @@
   [template subject-id adjacent-id position use-bigger store]
   (assert (or (nil? subject-id) (satisfies? DirectedItemId subject-id)))
   (let [subject (when subject-id (id->entity subject-id store))
-        subject-selector? (and subject (selector? subject))
-        template (if subject-selector?
+        subject-is-selector (and subject (selector? subject))
+        template (if subject-is-selector
                    (mark-template-as-selector template)
                    (-> template
                        replace-non-selector-anythings-with-nothing
@@ -739,7 +740,7 @@
            (update-directed-id-content-value subject-id id)
            (and subject-id
                 (not (reverse-id? subject-id))
-                (not subject-selector?))
+                (not subject-is-selector))
            (set-link-transparency subject-id
                                   (transparency-allowed-to? template)))
          id])
@@ -802,7 +803,7 @@
 ;;; the following elements that describe the table:
 ;;;   :row-condition  The content is an object that gives the
 ;;;                   requirements for an item to appear as a row.
-;;;                   It is marked as :selector.
+;;;                   It is marked as a selector.
 ;;;  :column-headers  An element, each of whose sub-elements is
 ;;;                   the condition for a column header. Generally,
 ;;;                   the sub-elements' content will be the keyword
@@ -812,7 +813,7 @@
 ;;;                   contain nil. The exception is the special
 ;;;                   content :other, which means to show everything
 ;;;                   not shown in any other column. (:other not yet
-;;;                   implemented.) It is marked as :selector.
+;;;                   implemented.) It is marked as a selector.
 
 ;;; For doing matches for batch edits, it is sort of like each header
 ;;; is part of the row condition, but only aone header at a time. That
@@ -876,9 +877,9 @@
    [:table
     `(~(make-tree-object
         (conj (map mark-template-as-selector row-condition-elements)
-              selector-mark))
+              object-selector-mark))
       :row-condition)
-    (concat `(~'anything :column-headers ~selector-mark)
+    (concat `(~'anything :column-headers ~forward-selector-mark)
             (map mark-template-as-selector header-elements))]))
 
 (def new-table-object-template
@@ -899,7 +900,7 @@
   ;; of the :column-headers entity.
   `(~'anything ; a keyword here would make this non-semantic and hence
                ; not orderable
-    ~selector-mark
+    ~forward-selector-mark
     ) 
   )
 

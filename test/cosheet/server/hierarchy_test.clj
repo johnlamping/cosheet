@@ -6,7 +6,7 @@
                       entity-impl
                       [test-utils :refer [check]])
             (cosheet.server [hierarchy :refer :all :as hierarchy]
-                            [flavors :refer [selector-mark]])
+                            [flavors :refer [forward-selector-mark]])
              ; :reload
             ))
 
@@ -411,27 +411,27 @@
   ;; them into queries.
   (let [h {::hierarchy/hierarchy-node true
            :properties {:a 1}
-           :leaves [{:item `(:j :a ~selector-mark)}]
+           :leaves [{:item `(:j :a ~forward-selector-mark)}]
            :child-nodes [{::hierarchy/hierarchy-node true
                           :properties {:b 1}
-                          :leaves [{:item `(:j :a :b ~selector-mark)}]
+                          :leaves [{:item `(:j :a :b ~forward-selector-mark)}]
                           :child-nodes [{::hierarchy/hierarchy-node true
                                          :properties {:c 1}
                                          :leaves
-                                         [{:item
-                                           `(:j :a :b :c ~selector-mark)}
-                                          {:item
-                                           `(:jj :a :b :c ~selector-mark)}]}]}
+                                         [{:item `(:j :a :b :c
+                                                   ~forward-selector-mark)}
+                                          {:item `(:jj :a :b :c
+                                                   ~forward-selector-mark)}]}]}
                          {::hierarchy/hierarchy-node true
                           :properties {}
-                          :leaves [{:item `(:k :a ~selector-mark)}]}]}]
+                          :leaves [{:item `(:k :a ~forward-selector-mark)}]}]}]
     (is (check (set (hierarchy-node-descendant-cover h))
-               #{{:item `(:j :a ~selector-mark)}
-                 ;; Not {:item `(:j :a :b ~selector-mark)}
-                 ;; or {:item `(:j :a :b :c ~selector-mark)}
-                 {:item `(:jj :a :b :c ~selector-mark)}
-                 {:item `(:k :a ~selector-mark)}}))
+               #{{:item `(:j :a ~forward-selector-mark)}
+                 ;; Not {:item `(:j :a :b ~forward-selector-mark)}
+                 ;; or {:item `(:j :a :b :c ~forward-selector-mark)}
+                 {:item `(:jj :a :b :c ~forward-selector-mark)}
+                 {:item `(:k :a ~forward-selector-mark)}}))
     (is (check (set (hierarchy-node-non-immediate-descendant-cover h))
-               #{{:item `(:j :a :b ~selector-mark)}
-                 ;; Not {:item `(:j :a :b :c ~selector-mark)}
-                 {:item `(:jj :a :b :c ~selector-mark)}}))))
+               #{{:item `(:j :a :b ~forward-selector-mark)}
+                 ;; Not {:item `(:j :a :b :c ~forward-selector-mark)}
+                 {:item `(:jj :a :b :c ~forward-selector-mark)}}))))

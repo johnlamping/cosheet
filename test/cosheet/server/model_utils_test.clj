@@ -50,7 +50,7 @@
                               mark-template-as-selector
                               replace-non-selector-anythings-with-nothing
                               add-non-selector-to-fixed-term
-                              selector? selector-mark
+                              selector? forward-selector? forward-selector-mark
                               transparent? transparent-mark]]
              [order-utils :refer [ordered-entities]])
             ; :reload
@@ -206,7 +206,7 @@
   ;; The store forbids links that would create a loop among non-interned
   ;; objects, but we can build one by linking two interned (named)
   ;; objects and then removing their names. That leaves a cycle: a to b
-  ;; via ab, and b to a via ba. Only the links are marked :selector, so
+  ;; via ab, and b to a via ba. Only the links are marked as selectors, so
   ;; the traversal stops at the unmarked objects rather than looping.
   (let [[s1 a-id] (add-object
                    (new-element-store)
@@ -215,8 +215,8 @@
                    s1 (make-tree-object [`("B" (~name-label) (~o2 :order))]))
         [s3 ab-id] (add-link s2 a-id b-id)
         [s4 ba-id] (add-link s3 b-id a-id)
-        [s5 _] (add-element s4 ab-id selector-mark)
-        [s6 _] (add-element s5 ba-id selector-mark)
+        [s5 _] (add-element s4 ab-id forward-selector-mark)
+        [s6 _] (add-element s5 ba-id forward-selector-mark)
         name-id (fn [s id nm]
                   (->> (id->object id s)
                        all-elements
@@ -233,10 +233,10 @@
     (is (not (interned-object? (id->object a-id store))))
     (is (not (interned-object? (id->object b-id store))))
     ;; The traversal terminates. ab is unmarked, and ba, reachable only
-    ;; through the unmarked b, keeps its :selector.
+    ;; through the unmarked b, keeps its mark.
     (let [from-ab (modify-to-non-selector store ab-id)]
-      (is (not (selector? (id->entity ab-id from-ab))))
-      (is (selector? (id->entity ba-id from-ab))))))
+      (is (not (forward-selector? (id->entity ab-id from-ab))))
+      (is (forward-selector? (id->entity ba-id from-ab))))))
 
 (deftest changes-to-merge-elements-test
   (is (check (changes-to-merge-elements [2 3 4] [1 2 3])
@@ -838,22 +838,22 @@
                   `(~(any) :order)
                   `(~(as-set (make-tree-object
                               [(as-set
-                                `(~hi-label-obj :selector
+                                `(~hi-label-obj :forward-selector
                                   (~(any) :order)))
                                `(~(any) :order)
-                               :selector]))
+                               :object-selector]))
                     :row-condition
                     (~(any) :order))
                   (as-set
                     `(~'anything
                       (~(any) :order)
-                      :selector
+                      :forward-selector
                       ~(as-set
                         `(~'anything
                           (~(any) :order)
-                          ~(as-set `(~(any stored-entity?) :selector
+                          ~(as-set `(~(any stored-entity?) :forward-selector
                                      (~(any) :order)))
-                          :selector))
+                          :forward-selector))
                       :column-headers))
                   `(~(any) :tab-topic)]))))
     (is (= rows []))
@@ -900,9 +900,9 @@
                   `(~(any) :order)
                   `(~(as-set (make-tree-object
                               [(as-set `(~there-label-obj
-                                         (~(any) :order) :selector))
+                                         (~(any) :order) :forward-selector))
                                `(~(any) :order)
-                               :selector]))
+                               :object-selector]))
                     (~(any) :order)
                     :row-condition)
                   (as-set
@@ -910,14 +910,14 @@
                       ~(as-set `(~'anything
                                  (~(any) :order)
                                  ~(as-set `(~a-label-obj
-                                            (~(any) :order) :selector))
-                                 :selector))
+                                            (~(any) :order) :forward-selector))
+                                 :forward-selector))
                       ~(as-set `(~'anything
                                  (~(any) :order)
                                  ~(as-set `(~b-label-obj
-                                            (~(any) :order) :selector))
-                                 :selector))
-                      :selector :column-headers
+                                            (~(any) :order) :forward-selector))
+                                 :forward-selector))
+                      :forward-selector :column-headers
                       (~(any) :order)))
                   `(~(any) :tab-topic)]))))
     (is (check (map semantic-to-tree

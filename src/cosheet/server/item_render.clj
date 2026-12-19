@@ -785,14 +785,13 @@
                                     (into-attributes {:class "object"}))
                     ;; Show the content expanded, with its elements, only
                     ;; if the element and its content are both selectors,
-                    ;; or neither is and the element is transparent and
-                    ;; forward. Otherwise, show it abridged, with any or
-                    ;; all elements omitted.
+                    ;; or neither is and the element is transparent.
+                    ;; Otherwise, show it abridged, with any or all
+                    ;; elements omitted.
                     unabridged (if (selector? element)
                                  (object-selector? contents)
                                  (and (not (object-selector? contents))
-                                      (transparent? element)
-                                      (not (reverse? element))))]
+                                      (transparent? element)))]
                 (item-component contents
                                 (cond-> object-spec
                                   (not unabridged) (assoc :abridge true))))))))

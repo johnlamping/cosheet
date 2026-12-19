@@ -51,7 +51,7 @@
                          get-or-make-ordered-object-by-name
                          adjust-flavors-and-create-entity merge-objects
                          update-add-object-with-order remove-entity-by-id
-                         ensure-not-transparent
+                         reverse-transparency-direction
                          remove-stale-transparency
                          update-flavors-for-becoming-named
                          add-item-tab tabs-cleanup
@@ -451,9 +451,9 @@
   "For each subject that is a link whose source and target can legally
   be swapped, swap them. A subject that is an object whose
   corresponding past subject is a link is replaced by that link.
-  Swapped links lose any transparency. Select the swapped links
-  as seen from their subjects' new directions. Does nothing if no
-  subject qualifies."
+  Swapped links keep their transparency, seen from their new
+  directions. Select the swapped links as seen from their subjects'
+  new directions. Does nothing if no subject qualifies."
   [store {:keys [subject-ids past-subject-ids session-state client-id]}]
   (let [candidate-ids (map (fn [id past-id]
                              (if (and (object-id? id)
@@ -479,7 +479,7 @@
                               (-> store
                                   (update-target store-id source)
                                   (update-source store-id target)
-                                  (ensure-not-transparent store-id))))
+                                  (reverse-transparency-direction store-id))))
                           store swapped-ids)]
         (add-following-selection-by-ids
          store client-id (map flip-id-direction swapped-ids))))))

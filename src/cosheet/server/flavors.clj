@@ -474,42 +474,68 @@
 
 ;;; Transparency flavor
 
-;;; The only entities that may be marked transparent are forward
-;;; non-selector elements whose content is a non-interned object. This
-;;; is indicated with a :transparent mark. (A reverse element with a
-;;; :transparent mark is not transparent.)
+;;; The only entities that may be marked transparent are non-selector
+;;; elements whose content is a non-interned object. A forward element
+;;; is marked with a :forward-transparent mark, and a reverse element
+;;; with a :reverse-transparent mark. (A mark for the other direction
+;;; does not make an element transparent.)
 
 ;;; When a transparent element is displayed in the UI, the object that
 ;;; is its content should be expanded. (Displayed selectors also
 ;;; expand their non-interned object contents, without being
 ;;; transparent.)
 
-(def transparent-mark
-  "The element that marks an element as transparent."
-  '(:transparent))
+(def forward-transparent-mark
+  "The element that marks a forward element as transparent."
+  '(:forward-transparent))
+
+(def reverse-transparent-mark
+  "The element that marks a reverse element as transparent."
+  '(:reverse-transparent))
+
+(defn transparent-mark-for
+  "Return the transparent mark for the entity's direction."
+  [entity]
+  (if (reverse? entity) reverse-transparent-mark forward-transparent-mark))
 
 (defn transparent-mark-elements
-  "Return the entity's elements that are transparent marks."
+  "Return the entity's elements that are transparent marks for its
+  direction."
   [entity]
-  (content->elements entity :transparent))
+  (content->elements entity (content (transparent-mark-for entity))))
+
+(defn transparent-mark-elements-in-either-direction
+  "Return the entity's elements that are transparent marks of either
+  direction."
+  [entity]
+  (concat (content->elements entity (content forward-transparent-mark))
+          (content->elements entity (content reverse-transparent-mark))))
 
 (defn transparent?
-  "Return whether the element is transparent: marked to show the object
-  it holds expanded."
+  "Return whether the element is transparent: marked, for its direction,
+  to show the object it holds expanded."
   [entity]
   (seq (transparent-mark-elements entity)))
 
+(defn opposite-transparent-mark
+  "Return the transparent mark for the direction opposite to that of the
+  given transparent mark."
+  [mark]
+  (if (= (content mark) (content forward-transparent-mark))
+    reverse-transparent-mark
+    forward-transparent-mark))
+
 (defn transparency-allowed-to?
-  "Return true if a forward element that has the argument as its content
-  is allowed to be made transparent."
+  "Return true if an element that has the argument as its content is
+  allowed to be made transparent."
   [entity]
   (and (object? entity)
        (not (presumed-identified-object? entity))))
 
 (defn make-object-holders-transparent
-  "Return the template with transparency added to each forward element
-  that is not a selector and whose content is an object that permits
-  it."
+  "Return the template with transparency added, for its direction, to
+  each element that is not a selector and whose content is an object
+  that permits it."
   [template]
   (convert-unneeded-conflux-tree-objects
    (first
@@ -522,10 +548,9 @@
        [(let [contents (content assembled)]
           (cond-> assembled
             (and (element? assembled)
-                 (not (reverse? assembled))
                  (not (transparent? assembled))
                  (transparency-allowed-to? contents))
-            (add-elements-to-entity [transparent-mark])))
+            (add-elements-to-entity [(transparent-mark-for assembled)])))
         caller-data])
      nil))))
 

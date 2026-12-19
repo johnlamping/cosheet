@@ -24,7 +24,7 @@
             (cosheet.server
              [flavors :refer [semantic-label-elements
                               semantic-non-label-elements
-                              transparent-mark]]
+                              forward-transparent-mark]]
              [hierarchy :refer [entity-maps-by-elements
                                 hierarchy-by-canonical-info]]
              [render :refer [basic-dom-specification]]
@@ -541,7 +541,7 @@
         [s2 x-id] (add-element s1 obj-content-id "x")
         [s3 elem-id] (add-isolated-element
                       s2 `(~(id->object obj-content-id s2)
-                           ~transparent-mark))
+                           ~forward-transparent-mark))
         [store plain-id] (add-isolated-element
                           s3 `(~(id->object obj-content-id s3)))
         element (id->element elem-id store)

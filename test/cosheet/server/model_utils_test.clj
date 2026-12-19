@@ -52,7 +52,8 @@
                               add-non-selector-to-fixed-term
                               selector? forward-selector? forward-selector-mark
                               query-mark
-                              transparent? transparent-mark]]
+                              transparent? forward-transparent-mark
+                              reverse-transparent-mark]]
              [order-utils :refer [ordered-entities]])
             ; :reload
             ))
@@ -174,7 +175,8 @@
   (let [s0 (add-universal-objects (new-element-store))
         [s1 object-id] (add-object s0 (make-tree-object ["x"]))
         [s2 link-id] (add-isolated-element
-                      s1 `(~(id->object object-id s1) ~transparent-mark))]
+                      s1 `(~(id->object object-id s1)
+                           ~forward-transparent-mark))]
     ;; The content is still an unnamed object, so the mark stays.
     (is (= (remove-stale-transparency s2 link-id) s2))
     ;; Naming the object removes the mark.
@@ -192,7 +194,8 @@
   (let [s0 (add-universal-objects (new-element-store))
         [s1 object-id] (add-object s0 (make-tree-object ["x"]))
         [s2 link-id] (add-isolated-element
-                      s1 `(~(id->object object-id s1) ~transparent-mark))]
+                      s1 `(~(id->object object-id s1)
+                           ~forward-transparent-mark))]
     ;; The mark is removed even though the content is still an unnamed
     ;; object.
     (is (not (transparent?
@@ -202,15 +205,22 @@
   (let [s0 (add-universal-objects (new-element-store))
         [s1 object-id] (add-object s0 (make-tree-object ["x"]))
         object (id->object object-id s1)
-        [s2 link1-id] (add-isolated-element s1 `(~object ~transparent-mark))
-        [s3 link2-id] (add-isolated-element s2 `(~object ~transparent-mark))]
+        [s2 link1-id] (add-isolated-element
+                       s1 `(~object ~forward-transparent-mark))
+        [s3 link2-id] (add-isolated-element
+                       s2 `(~object ~forward-transparent-mark))]
     ;; While the object is unnamed, the marks stay.
     (is (= (remove-stale-holder-transparency s3 object-id) s3))
-    ;; Once it is named, both holders lose their marks.
-    (let [[s4 _] (add-element s3 object-id `("Fred" (~name-label)))
-          s5 (remove-stale-holder-transparency s4 object-id)]
-      (is (not (transparent? (id->entity link1-id s5))))
-      (is (not (transparent? (id->entity link2-id s5)))))))
+    ;; Once it is named, both holders lose their marks, as does an
+    ;; element of the object that holds it transparently in reverse.
+    (let [[s4 link3-id] (add-element s3 object-id
+                                     `("z" ~reverse-transparent-mark))
+          [s5 _] (add-element s4 object-id `("Fred" (~name-label)))
+          s6 (remove-stale-holder-transparency s5 object-id)]
+      (is (not (transparent? (id->entity link1-id s6))))
+      (is (not (transparent? (id->entity link2-id s6))))
+      (is (not (transparent?
+                (id->entity (make-reverse-item-id link3-id) s6)))))))
 
 (deftest modify-to-non-selector-cycle-test
   ;; The store forbids links that would create a loop among non-interned
@@ -764,7 +774,9 @@
                                                  [subject-id]))))
       (is (= (id->target s2 subject-id) new-id))
       (is (= (id->source s2 subject-id) "subject"))
-      (is (not (transparent? (id->entity subject-id s2)))))
+      (is (not (transparent? (id->entity subject-id s2))))
+      (is (transparent?
+           (id->entity (make-reverse-item-id subject-id) s2))))
     ;; When the template is a forward element, the subject is the
     ;; target of the new link.
     (let [[s2 new-id] (adjust-flavors-and-create-entity
@@ -791,7 +803,7 @@
         (is (not (transparent? (id->entity new-id s2)))))
       ;; A subject that was transparent loses its mark.
       (let [[s2 transparent-id] (add-isolated-element
-                                 s1 `("subject" ~transparent-mark
+                                 s1 `("subject" ~forward-transparent-mark
                                       (~o1 :order)))
             [s3 _] (adjust-flavors-and-create-entity
                     named-template transparent-id transparent-id

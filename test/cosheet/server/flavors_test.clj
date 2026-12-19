@@ -518,8 +518,14 @@
                 "x")))))
 
 (deftest transparent?-test
-  (is (transparent? `("x" ~transparent-mark)))
-  (is (not (transparent? `("x" ~forward-selector-mark)))))
+  (is (transparent? `("x" ~forward-transparent-mark)))
+  (is (not (transparent? `("x" ~forward-selector-mark))))
+  (is (not (transparent? `("x" ~reverse-transparent-mark))))
+  (let [object (make-tree-object ["x"])]
+    (is (transparent? (make-tree-element object [reverse-transparent-mark]
+                                         :reverse)))
+    (is (not (transparent? (make-tree-element object [forward-transparent-mark]
+                                              :reverse))))))
 
 (deftest transparency-allowed-to?-test
   (let [s0 (add-universal-objects (new-element-store))
@@ -537,9 +543,9 @@
     (is (not (transparency-allowed-to? "text")))))
 
 (deftest make-object-holders-transparent-test
-  ;; Forward elements holding objects get marked, down through nested
-  ;; objects. Reverse elements, primitives, and holders of interned
-  ;; objects are left alone.
+  ;; Elements holding objects get marked for their direction, down
+  ;; through nested objects. Primitives and holders of interned objects
+  ;; are left alone.
   (let [inner (make-tree-object ["z"])
         reverse-element (make-tree-element (make-tree-object ["y"]) []
                                            :reverse)
@@ -548,9 +554,12 @@
     (is (check (canonicalize (make-object-holders-transparent
                              `("a" (~outer) (~label) "b")))
                (canonicalize
-                `("a" (~(make-tree-object [`(~inner ~transparent-mark)
-                                           reverse-element])
-                       ~transparent-mark)
+                `("a" (~(make-tree-object
+                         [`(~inner ~forward-transparent-mark)
+                          (make-tree-element (make-tree-object ["y"])
+                                             [reverse-transparent-mark]
+                                             :reverse)])
+                       ~forward-transparent-mark)
                       (~label) "b"))))
     ;; A selector is left unchanged, down through its elements.
     (is (check (canonicalize (make-object-holders-transparent
@@ -559,5 +568,5 @@
                 `("a" (~inner ~forward-selector-mark (~inner))))))
     ;; An already transparent holder is not marked again.
     (is (check (canonicalize (make-object-holders-transparent
-                             `("a" (~inner ~transparent-mark))))
-               (canonicalize `("a" (~inner ~transparent-mark)))))))
+                             `("a" (~inner ~forward-transparent-mark))))
+               (canonicalize `("a" (~inner ~forward-transparent-mark)))))))

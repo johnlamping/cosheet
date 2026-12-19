@@ -242,8 +242,8 @@
 ;;;        If true, the object is shown abridged, with some or all of
 ;;;        its elements omitted. The purpose of abridgement is to
 ;;;        limit the expansion of nested objects, unles their
-;;;        containing elements have the :transparent marking, saying
-;;;        their content should be fully displayed. So unlike
+;;;        containing elements have a transparent marking for their
+;;;        direction, saying their content should be fully displayed. So unlike
 ;;;        contracted objects, abridged objects can show a few normal
 ;;;        elements, as well as virtual elements.
 

@@ -20,6 +20,7 @@
                     element? label-element? name-element? id->entity
                     content all-elements forward-elements entity-direction
                     reverse? reverse-id? store-item-id DirectedItemId
+                    make-reverse-item-id
                     containing-elements
                     link-type object-type name-label
                     content->elements label->elements label->element
@@ -56,7 +57,9 @@
                      forward-selector-mark query-mark
                      selector-marking-elements
                      transparent? transparency-allowed-to?
-                     transparent-mark transparent-mark-elements
+                     transparent-mark-for transparent-mark-elements
+                     transparent-mark-elements-in-either-direction
+                     opposite-transparent-mark
                      mark-template-as-selector
                      make-object-holders-transparent
                      replace-non-selector-anythings-with-nothing
@@ -210,28 +213,42 @@
           (selector-sub-entities (id->entity id store))))
 
 (defn ensure-transparent
-  "Return the store with the link with the given id transparent, if it
-  isn't already."
+  "Return the store with the link with the given directed id transparent
+  in its direction, if it isn't already."
   [store link-id]
-  (cond-> store
-    (not (transparent? (id->entity link-id store)))
-    (-> (add-element link-id transparent-mark)
-        first)))
+  (let [link (id->entity link-id store)]
+    (cond-> store
+      (not (transparent? link))
+      (-> (add-element (store-item-id link-id) (transparent-mark-for link))
+          first))))
 
 (defn ensure-not-transparent
-  "Return the store with the link with the given id not transparent."
+  "Return the store with the link with the given directed id not
+  transparent in its direction."
   [store id]
   (reduce remove-entity-by-id store
           (map entity-key
                (transparent-mark-elements (id->entity id store)))))
 
 (defn set-link-transparency
-  "Return the store with the link with the given id transparent if
-  transparent is true, and not transparent otherwise."
+  "Return the store with the link with the given directed id transparent
+  in its direction if transparent is true, and not transparent
+  otherwise."
   [store link-id transparent]
   (if transparent
     (ensure-transparent store link-id)
     (ensure-not-transparent store link-id)))
+
+(defn reverse-transparency-direction
+  "Return the store with the link with the given id transparent in each
+  direction if and only if it was transparent in the other direction."
+  [store link-id]
+  (reduce (fn [store mark]
+            (update-source store (entity-key mark)
+                           (content (opposite-transparent-mark mark))))
+          store
+          (transparent-mark-elements-in-either-direction
+           (id->entity link-id store))))
 
 (defn remove-stale-transparency
   "Return the store with the link with the given id made not
@@ -245,13 +262,16 @@
     (ensure-not-transparent id)))
 
 (defn remove-stale-holder-transparency
-  "Return the store with every link whose content is the object with
-  the given id made not transparent, if that object may no longer be
-  held transparently."
+  "Return the store with every link whose content, in either direction,
+  is the object with the given id made not transparent in that
+  direction, if that object may no longer be held transparently."
   [store object-id]
   (if (transparency-allowed-to? (id->entity object-id store))
     store
-    (reduce ensure-not-transparent store (source->ids store object-id))))
+    (reduce ensure-not-transparent store
+            (concat (source->ids store object-id)
+                    (map make-reverse-item-id
+                         (target->ids store object-id))))))
 
 (defn update-flavors-for-becoming-named
   "Return the store with the flavors of the object with the given id and
@@ -714,15 +734,14 @@
   before adding it. Preserve any selector markings on the template,
   even if the subject-id is not a selector.
   If, instead, the subject-id is not a selector, mark each of the
-  template's forward elements as transparent if their content allows
-  that.
+  template's elements as transparent if their content allows that.
   If the template is an element, make the new link representing it
   have the subject-id as its subject. (Which endpoint that is depends
   on the template's direction.)
   If, instead, the template is an object and the subject-id is
   non-nil, it may be a DirectedItemId. Set its content endpoint to the
-  new object, and if it is a non-selector forward link, mark it be
-  transparent if and only if the template object allows that.
+  new object, and if it is a non-selector link, mark it be transparent
+  in its direction if and only if the template object allows that.
   Return the updated store and the id of the new entity."
   [template subject-id adjacent-id position use-bigger store]
   (assert (or (nil? subject-id) (satisfies? DirectedItemId subject-id)))
@@ -741,9 +760,7 @@
         [(cond-> store
            subject-id
            (update-directed-id-content-value subject-id id)
-           (and subject-id
-                (not (reverse-id? subject-id))
-                (not subject-is-selector))
+           (and subject-id (not subject-is-selector))
            (set-link-transparency subject-id
                                   (transparency-allowed-to? template)))
          id])

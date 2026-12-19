@@ -60,7 +60,7 @@
                               pattern->fixed-term-query
                               object-selector? forward-selector?
                               forward-selector-mark
-                              transparent? transparent-mark
+                              transparent? forward-transparent-mark
                               mark-template-as-selector
                               replace-non-selector-anythings-with-nothing]]
              [session-state :refer [update-add-session-ephemeral-object]]
@@ -413,9 +413,10 @@
                                    (make-tree-object [`("" (~name-label))]))
         object (id->object object-id s0)
         [s1 holder-id] (add-element s0 joe-id
-                                    (list object transparent-mark))
-        [s2 other-holder-id] (add-element s1 jane-id
-                                          (list object transparent-mark))
+                                    (list object forward-transparent-mark))
+        [s2 other-holder-id] (add-element
+                              s1 jane-id
+                              (list object forward-transparent-mark))
         name-id (:item-id (first (matching-elements "" object)))]
     (is (not (transparent?
               (id->entity holder-id
@@ -646,18 +647,20 @@
   (let [[s0 object-id] (add-object store (make-tree-object ["x"]))
         [s1 holder-id] (add-element s0 joe-id
                                     (list (id->object object-id s0)
-                                          transparent-mark))
+                                          forward-transparent-mark))
         [s2 nothing-id] (add-element s1 joe-id 'nothing)
         new-store (do-reverse-direction
                    s2 (assoc stub-args
                              :subject-ids [holder-id
                                            (make-reverse-item-id nothing-id)
                                            (:item-id joe-age)]))]
-    ;; A link between two objects is swapped, and loses its
-    ;; transparent mark.
+    ;; A link between two objects is swapped, and its transparent mark
+    ;; moves to the reverse direction.
     (is (= (id->target new-store holder-id) object-id))
     (is (= (id->source new-store holder-id) joe-id))
     (is (not (transparent? (id->entity holder-id new-store))))
+    (is (transparent?
+         (id->entity (make-reverse-item-id holder-id) new-store)))
     ;; A link between an object and a symbol is swapped.
     (is (= (id->target new-store nothing-id) 'nothing))
     (is (= (id->source new-store nothing-id) joe-id))
@@ -773,7 +776,7 @@
                                    (make-tree-object [`("x" (~o3 :order))]))
         object (id->object object-id s0)
         [s1 holder-id] (add-element s0 joe-id
-                                    (list object transparent-mark))
+                                    (list object forward-transparent-mark))
         x-id (:item-id (first (matching-elements "x" object)))
         new-store (do-make-name s1 (assoc stub-args
                                           :subject-ids [x-id]))]

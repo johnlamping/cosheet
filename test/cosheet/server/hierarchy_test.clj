@@ -387,27 +387,27 @@
 (deftest hierarchy-by-canonical-info-test
   (is (check
        (hierarchy-by-canonical-info
-        [{:property-elements [:a] :item `(:i (1 :order))}
-         {:property-elements [:a :b] :item `(:j (2 :order))}
-         {:property-elements [:a :c] :item `(:k (3 :order))}])
+        [{:property-elements [:a] :entity `(:i (1 :order))}
+         {:property-elements [:a :b] :entity `(:j (2 :order))}
+         {:property-elements [:a :c] :entity `(:k (3 :order))}])
        [{::hierarchy/hierarchy-node true
          :properties {:a 1}
          :cumulative-properties {:a 1}
          :example-elements [:a]
          :leaves [{:property-elements [:a]
-                    :item `(:i (1 :order))}]
+                    :entity `(:i (1 :order))}]
          :child-nodes [{::hierarchy/hierarchy-node true
                         :properties {:b 1}
                         :cumulative-properties {:b 1 :a 1}
                         :example-elements [:b]
                         :leaves [{:property-elements [:a :b]
-                                   :item `(:j (2 :order))}]}
+                                   :entity `(:j (2 :order))}]}
                        {::hierarchy/hierarchy-node true
                         :properties {:c 1}
                         :cumulative-properties {:c 1 :a 1}
                         :example-elements [:c]
                         :leaves [{:property-elements [:a :c]
-                                   :item `(:k (3 :order))}]}]}])))
+                                   :entity `(:k (3 :order))}]}]}])))
 
 (deftest hierarchy-node-example-elements-test
   ;; A leaf with duplicate properties gives a different element to
@@ -415,8 +415,8 @@
   (let [a1 '(:a (:x))
         a2 '(:a (:y))
         [outer] (hierarchy-by-canonical-info
-                 [{:property-elements [a1 a2] :item :i}
-                  {:property-elements ['(:a (:z))] :item :j}])
+                 [{:property-elements [a1 a2] :entity :i}
+                  {:property-elements ['(:a (:z))] :entity :j}])
         inner (first (:child-nodes outer))]
     (is (= (:properties inner) {:a 1}))
     (is (= (count (hierarchy-node-example-elements outer)) 1))
@@ -430,27 +430,28 @@
   ;; them into queries.
   (let [h {::hierarchy/hierarchy-node true
            :properties {:a 1}
-           :leaves [{:item `(:j :a ~forward-selector-mark)}]
+           :leaves [{:entity `(:j :a ~forward-selector-mark)}]
            :child-nodes [{::hierarchy/hierarchy-node true
                           :properties {:b 1}
-                          :leaves [{:item `(:j :a :b ~forward-selector-mark)}]
+                          :leaves [{:entity `(:j :a :b ~forward-selector-mark)}]
                           :child-nodes [{::hierarchy/hierarchy-node true
                                          :properties {:c 1}
                                          :leaves
-                                         [{:item `(:j :a :b :c
+                                         [{:entity `(:j :a :b :c
                                                    ~forward-selector-mark)}
-                                          {:item `(:jj :a :b :c
+                                          {:entity `(:jj :a :b :c
                                                    ~forward-selector-mark)}]}]}
                          {::hierarchy/hierarchy-node true
                           :properties {}
-                          :leaves [{:item `(:k :a ~forward-selector-mark)}]}]}]
+                          :leaves [{:entity `(:k :a
+                                              ~forward-selector-mark)}]}]}]
     (is (check (set (hierarchy-node-descendant-cover h))
-               #{{:item `(:j :a ~forward-selector-mark)}
-                 ;; Not {:item `(:j :a :b ~forward-selector-mark)}
-                 ;; or {:item `(:j :a :b :c ~forward-selector-mark)}
-                 {:item `(:jj :a :b :c ~forward-selector-mark)}
-                 {:item `(:k :a ~forward-selector-mark)}}))
+               #{{:entity `(:j :a ~forward-selector-mark)}
+                 ;; Not {:entity `(:j :a :b ~forward-selector-mark)}
+                 ;; or {:entity `(:j :a :b :c ~forward-selector-mark)}
+                 {:entity `(:jj :a :b :c ~forward-selector-mark)}
+                 {:entity `(:k :a ~forward-selector-mark)}}))
     (is (check (set (hierarchy-node-non-immediate-descendant-cover h))
-               #{{:item `(:j :a :b ~forward-selector-mark)}
-                 ;; Not {:item `(:j :a :b :c ~forward-selector-mark)}
-                 {:item `(:jj :a :b :c ~forward-selector-mark)}}))))
+               #{{:entity `(:j :a :b ~forward-selector-mark)}
+                 ;; Not {:entity `(:j :a :b :c ~forward-selector-mark)}
+                 {:entity `(:jj :a :b :c ~forward-selector-mark)}}))))

@@ -29,7 +29,7 @@
                        hierarchy-node-descendants
                        hierarchy-node-leaves
                        hierarchy-by-canonical-info
-                       item-maps-by-elements
+                       entity-maps-by-elements
                        hierarchy-node-example-elements]]
     [order-utils :refer [ordered-entities]]
     [render-utils :refer [make-sequential-template
@@ -301,8 +301,9 @@
   that give rise to the properties of the node, which will be
   labels. The specification should apply to the overall node."
   [hierarchy-node specification]
-  (let [descendant-items (map :item (hierarchy-node-descendants hierarchy-node))
-        descendant-ids (map :item-id descendant-items)
+  (let [descendant-entities (map :entity
+                                 (hierarchy-node-descendants hierarchy-node))
+        descendant-ids (map :item-id descendant-entities)
         ;; Note: parallel-items-get-do-batch-edit-action-data assumes that
         ;;       we take the first of the descendants.
         example-descendant-id (first descendant-ids)
@@ -349,19 +350,19 @@
                     (update :template
                             #(add-elements-to-entity % property-list)))]
     (if (empty? leaves)
-      (let [adjacent-item (:item (first (hierarchy-node-descendants
-                                         hierarchy-node)))
+      (let [adjacent-entity (:entity (first (hierarchy-node-descendants
+                                           hierarchy-node)))
             example-elements (hierarchy-node-example-elements hierarchy-node)]
         (virtual-DOM-component
          (assoc leaf-spec
                 :relative-id :virtual
                 :incoming-subject-is :sibling
                 :position :after)))
-      (let [items (map :item leaves)
+      (let [entities (map :entity leaves)
             excludeds (map #(concat (:property-elements %)
                                     (:exclude-elements %))
                            leaves)]
-        (item-stack-DOM items excludeds :vertical
+        (item-stack-DOM entities excludeds :vertical
                         (cond-> leaf-spec
                           (not lone-leaf)
                           (assoc :complete-entity true)))))))
@@ -378,8 +379,8 @@
   (assert (empty? (:element-ids-to-exclude specification)) specification)
   (let [leaves (hierarchy-node-leaves node)
         display-labels (displayable-example-labels node)
-        only-item (when (and (empty? child-doms) (= (count leaves) 1))
-                    (:item (first leaves)))]
+        only-entity (when (and (empty? child-doms) (= (count leaves) 1))
+                      (:entity (first leaves)))]
     (let [leaf-dom (when (seq leaves)
                      (hierarchy-leaf-elements-DOM
                       node (dissoc specification :must-show-label)))
@@ -402,7 +403,7 @@
                   descendants-dom)
                 (wrap-with-labels-DOM properties-dom :link-type
                                       descendants-dom :vertical))
-        only-item
+        only-entity
         (add-attributes (select-keys specification [:class]))))))
 
 (defn hierarchical-elements-in-horizontal-DOM
@@ -462,11 +463,11 @@
         ;; any item specific attributes, including labels, on the
         ;; overall node as well, while if there are several items,
         ;; we can only put them on each item.
-        only-items (map #(let [leaves (hierarchy-node-leaves %)]
-                           (when (and (empty? (:child-nodes %))
-                                      (= (count leaves) 1))
-                             (:item (first leaves))))
-                        hierarchy)]
+        only-entities (map #(let [leaves (hierarchy-node-leaves %)]
+                              (when (and (empty? (:child-nodes %))
+                                         (= (count leaves) 1))
+                                (:entity (first leaves))))
+                           hierarchy)]
     (let [label-spec (transform-specification-for-non-contained-labels
                       specification :link-type)
           label-doms (one-column-of-hierarchy-two-column-DOM
@@ -480,16 +481,16 @@
                       horizontal-value-wrapper
                       specification 0.6875)]
       (map
-       (fn [label-dom items-dom only-item]
+       (fn [label-dom items-dom only-entity]
          (cond-> [:div {:class "horizontal-labels-element link-type wide"}
                   label-dom items-dom]
-           only-item
+           only-entity
            (add-attributes (select-keys specification [:class]))))
        (apply concat label-doms)
        (apply concat items-doms)
-       (apply concat (map (fn [doms only-item]
-                            (map (constantly only-item) doms))
-                          items-doms only-items))))))
+       (apply concat (map (fn [doms only-entity]
+                            (map (constantly only-entity) doms))
+                          items-doms only-entities))))))
 
 (defn hierarchical-elements-in-one-column-DOM
   "Given a hierarchy of entity info maps for a sequence of elements,
@@ -537,10 +538,10 @@
       (let [spec (assoc specification :complete-entity true)]
         (map #(item-minus-excluded-component  %1 %2 spec)
              ordered-elements excludeds))
-      (let [item-maps (item-maps-by-elements ordered-elements labels)
-            augmented (map (fn [item-map excluded]
-                             (assoc item-map :exclude-elements excluded))
-                           item-maps excludeds)
+      (let [entity-maps (entity-maps-by-elements ordered-elements labels)
+            augmented (map (fn [entity-map excluded]
+                             (assoc entity-map :exclude-elements excluded))
+                           entity-maps excludeds)
             hierarchy (hierarchy-by-canonical-info augmented)]
         (case orientation
           :vertical
@@ -1018,7 +1019,7 @@
   [node {:keys [top-level] :as specification}]
   (let [specification (dissoc specification :top-level)
         leaf-info (first (hierarchy-node-leaves node))
-        leaf (:item leaf-info)
+        leaf (:entity leaf-info)
         labels (when leaf (semantic-label-elements leaf))
         leaf-component (when leaf
                          (let [ancestor-props
@@ -1031,7 +1032,7 @@
                             (cond-> (assoc specification :width 0.75)
                               (seq ancestor-ids)
                               (assoc :element-ids-to-exclude ancestor-ids)))))
-        descendant-ids (map #(-> % :item :item-id)
+        descendant-ids (map #(-> % :entity :item-id)
                             (hierarchy-node-descendants node)) ]
     (cond
       (empty? (:properties node))

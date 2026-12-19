@@ -25,7 +25,7 @@
              [flavors :refer [semantic-label-elements
                               semantic-non-label-elements
                               transparent-mark]]
-             [hierarchy :refer [item-maps-by-elements
+             [hierarchy :refer [entity-maps-by-elements
                                 hierarchy-by-canonical-info]]
              [render :refer [basic-dom-specification]]
              [render-utils :refer [make-sequential-template
@@ -217,8 +217,8 @@
         ordered-entities [(id->element (:joe-id ids) store)
                           (id->element (:jane-id ids) store)]
         labelses (map semantic-label-elements ordered-entities)
-        item-maps (item-maps-by-elements ordered-entities labelses)
-        hierarchy (hierarchy-by-canonical-info item-maps)
+        entity-maps (entity-maps-by-elements ordered-entities labelses)
+        hierarchy (hierarchy-by-canonical-info entity-maps)
         node (first hierarchy)]
     ;; A node with no leaves.
     (is (check

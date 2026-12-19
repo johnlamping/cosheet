@@ -61,7 +61,7 @@
 (defn tab-elements-DOM-component
   [node specification]
   (let [{:keys [template nesting-depth chosen-tab-id]} specification 
-        tab-ids (map #(:item-id (:item %)) (hierarchy-node-descendants node))
+        tab-ids (map #(:item-id (:entity %)) (hierarchy-node-descendants node))
         example-element-ids (map :item-id
                                  (hierarchy-node-example-elements node))
         relative-id (cond-> (first tab-ids)

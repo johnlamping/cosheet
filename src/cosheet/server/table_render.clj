@@ -186,13 +186,13 @@
   elements of the node must not satisfy, because they are covered
   by sub-nodes."
   [node]
-  (map #(pattern->fixed-term-query (semantic-to-tree (:item %)))
+  (map #(pattern->fixed-term-query (semantic-to-tree (:entity %)))
        (hierarchy-node-non-immediate-descendant-cover node)))
 
 (defn table-header-node-specification
   "Return the specification to use for a DOM that is part of a table header."
   [node parent-cover]
-  (let [column-ids (map #(:item-id (:item %))
+  (let [column-ids (map #(:item-id (:entity %))
                         (hierarchy-node-descendants node))]
     (cond->
         {:column-ids column-ids
@@ -234,7 +234,7 @@
      (let [cover (hierarchy-node-non-immediate-descendant-cover node)]
        (-> spec
            (dissoc :top-level)
-           (assoc :parent-cover-ids (map #(:item-id (:item %)) cover)))))
+           (assoc :parent-cover-ids (map #(:item-id (:entity %)) cover)))))
    (assoc (select-keys specification inherited-specification-keys)
           :top-level true)))
 
@@ -246,7 +246,7 @@
     (if (empty? hierarchy)
       (virtual-element-and-label-DOM spec :vertical)
       (let [last-column (last (hierarchy-node-descendants (last hierarchy)))
-            last-column-id (:item-id (:item last-column))]
+            last-column-id (:item-id (:entity last-column))]
         (add-attributes
          (virtual-element-and-label-DOM
           (assoc spec
@@ -454,16 +454,16 @@
 (defn table-hierarchy-leaf-column-description
   [parent-node node]
   (let [leaf (first (:leaves node))
-        query (selector->fixed-term-query (:item leaf))
+        query (selector->fixed-term-query (:entity leaf))
         competitors (when (and  parent-node (empty? (:properties node)))
                       (hierarchy-node-non-immediate-descendant-cover
                        parent-node))]
-    (cond-> {:column-id (:item-id (:item leaf))
+    (cond-> {:column-id (:item-id (:entity leaf))
              :query (all-presumed-interned-in-different-store query nil)
              :width 0.75}
       (seq competitors) 
-      (assoc :competing-ids (map #(:item-id (:item %)) competitors) 
-             :disqualifications (map #(selector->fixed-term-query (:item %))
+      (assoc :competing-ids (map #(:item-id (:entity %)) competitors) 
+             :disqualifications (map #(selector->fixed-term-query (:entity %))
                                      competitors)))))
 
 (defn table-hierarchy-node-column-descriptions

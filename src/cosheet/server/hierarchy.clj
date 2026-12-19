@@ -47,7 +47,7 @@
   not already accounted for by the containing hierarchy, add it into
   the hierarchy. The cumulative properties of all ancestors must also
   be provided.
-  Don't merge items with empty properties at the top level."
+  Don't merge nodes with empty properties at the top level."
   [hierarchy leaf properties ancestor-properties]
   (let [make-node (fn [leaves properties]
                     {::hierarchy-node true
@@ -192,13 +192,11 @@
 
 ;;; The following code assumes that the leaves of a hierarchy are
 ;;; entity info maps, containing at least the following:
-;;;                :item  The item that corresponds to the leaf.
-;;;   :property-elements  The elements of the item that contribute
+;;;              :entity  The entity that corresponds to the leaf.
+;;;   :property-elements  The elements of the entity that contribute
 ;;;                       to the cumulative properties of this node
 ;;;                       in the hierarchy. Their canonical-semantics
 ;;;                       are the properties of the leaf in the hierarchy.
-
-;;; TODO: !!! Rename item-into-map to entity-info-map.
 
 (defn- add-example-elements
   "Given hierarchy nodes and the set of elements that their ancestors
@@ -219,52 +217,55 @@
         nodes))
 
 (defn hierarchy-by-canonical-info
-  "Given a sequence of item info maps, return a hierarchy."
-  [item-info-maps]
-  (-> (reduce (fn [hierarchy item-info-map]
+  "Given a sequence of entity info maps, return a hierarchy."
+  [entity-info-maps]
+  (-> (reduce (fn [hierarchy entity-info-map]
                 (append-to-hierarchy
-                 hierarchy item-info-map
+                 hierarchy entity-info-map
                  (multiset (map entity->canonical-semantic
-                                (:property-elements item-info-map)))
+                                (:property-elements entity-info-map)))
                  {}))
-              [] item-info-maps)
+              [] entity-info-maps)
       (add-example-elements #{})))
 
-(defn item-map-by-elements
-  "Given an item and a seq of elements of the item that characterize how
-   it should fit in a hierarchy, return an item info map."
-  [item elements]
-  {:item item
+(defn entity-map-by-elements
+  "Given an entity and a seq of elements of the entity that characterize
+   how it should fit in a hierarchy, return an entity info map."
+  [entity elements]
+  {:entity entity
    :property-elements elements})
 
-(defn item-maps-by-elements
-  "Given parallel sequences of items in order, and lists of their elements
-   that characterize their properties,
-   return item info maps for each item."
-  [items elements]
-  (map item-map-by-elements items elements))
+(defn entity-maps-by-elements
+  "Given parallel sequences of entities in order, and lists of their
+   elements that characterize their properties,
+   return entity info maps for each entity."
+  [entities elements]
+  (map entity-map-by-elements entities elements))
 
 (defn hierarchy-by-selected-elements
-  "Given a sequence of items, and a filter function, generate
+  "Given a sequence of entities, and a filter function, generate
    a hierarchy based on their elements that pass the filter function."
-  [items filter-function]
-  (let [items-elements (map #(filter filter-function (semantic-elements %))
-                            items)
-        item-maps (item-maps-by-elements items items-elements)]
-    (println "hierarchy items elements" items-elements)
-    (hierarchy-by-canonical-info item-maps)))
+  [entities filter-function]
+  (let [entities-elements (map #(filter filter-function
+                                        (semantic-elements %))
+                               entities)
+        entity-maps (entity-maps-by-elements entities entities-elements)]
+    (println "hierarchy entities elements" entities-elements)
+    (hierarchy-by-canonical-info entity-maps)))
 
 (defn hierarchy-by-all-elements
-  "Given a sequence of items, generate a hierarchy based on all their elements."
-  [items]
-  (hierarchy-by-selected-elements items #(true)))
+  "Given a sequence of entities, generate a hierarchy based on all their
+  elements."
+  [entities]
+  (hierarchy-by-selected-elements entities #(true)))
 
 (defn hierarchy-by-labels
-  "Given a sequence of items, generate a hierarchy based on all their labels."
-  [items]
-  (let-R [items-labels (map semantic-label-elements items)
-          item-maps (item-maps-by-elements items items-labels)]
-    (hierarchy-by-canonical-info item-maps)))
+  "Given a sequence of entities, generate a hierarchy based on all their
+  labels."
+  [entities]
+  (let-R [entities-labels (map semantic-label-elements entities)
+          entity-maps (entity-maps-by-elements entities entities-labels)]
+    (hierarchy-by-canonical-info entity-maps)))
 
 (defn hierarchy-node-example-elements
   "Given a hierarchy node, return its example elements: elements of its
@@ -275,28 +276,31 @@
     (:example-elements node-or-leaf)))
 
 (defn hierarchy-node-descendant-cover
-  "Given a hierarchy node from a hierarchy whose leaves are item maps with
-   selector :item values, return a seq of its descendants, such that the
-   item of each descendant of the node is an extension of one of the items
+  "Given a hierarchy node from a hierarchy whose leaves are entity maps
+   with selector :entity values, return a seq of its descendants, such
+   that the entity of each descendant of the node is an extension of one
+   of the entities
    of nodes in the seq."
   [node]
   (let [logical-leaves (hierarchy-node-logical-leaves node)
-        leaf-queries (map #(selector->fixed-term-with-negations (:item %))
+        leaf-queries (map #(selector->fixed-term-with-negations (:entity %))
                           logical-leaves)]
     (concat logical-leaves
             (filter (fn [descendant]
                       (not-any? (fn [leaf-query]
-                                  (extended-by? leaf-query (:item descendant)))
+                                  (extended-by? leaf-query
+                                                (:entity descendant)))
                                 leaf-queries))
                     (mapcat hierarchy-node-descendant-cover
                             (filter #(not (empty? (:properties %)))
                                     (:child-nodes node)))))))
 
 (defn hierarchy-node-non-immediate-descendant-cover
-  "Given a hierarchy node from a hierarchy whose leaves are item maps with
-   selector :item values, return a seq of its descendants, such that the
-   item of each descendant of the node, other than a leaf or logical leaf,
-   is an extension of one of the items of nodes in the seq."
+  "Given a hierarchy node from a hierarchy whose leaves are entity maps
+   with selector :entity values, return a seq of its descendants, such
+   that the entity of each descendant of the node, other than a leaf or
+   logical leaf, is an extension of one of the entities of nodes in the
+   seq."
   [node]
   (->> (:child-nodes node)
        ;; Don't consider logical leaves, either.

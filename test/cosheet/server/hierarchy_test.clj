@@ -387,45 +387,43 @@
 (deftest hierarchy-by-canonical-info-test
   (is (check
        (hierarchy-by-canonical-info
-        [{:property-canonicals [:a] :item `(:i (1 :order))}
-         {:property-canonicals [:a :b] :item `(:j (2 :order))}
-         {:property-canonicals [:a :c] :item `(:k (3 :order))}])
+        [{:property-elements [:a] :item `(:i (1 :order))}
+         {:property-elements [:a :b] :item `(:j (2 :order))}
+         {:property-elements [:a :c] :item `(:k (3 :order))}])
        [{::hierarchy/hierarchy-node true
          :properties {:a 1}
          :cumulative-properties {:a 1}
-         :leaves [{:property-canonicals [:a]
+         :example-elements [:a]
+         :leaves [{:property-elements [:a]
                     :item `(:i (1 :order))}]
          :child-nodes [{::hierarchy/hierarchy-node true
                         :properties {:b 1}
                         :cumulative-properties {:b 1 :a 1}
-                        :leaves [{:property-canonicals [:a :b]
+                        :example-elements [:b]
+                        :leaves [{:property-elements [:a :b]
                                    :item `(:j (2 :order))}]}
                        {::hierarchy/hierarchy-node true
                         :properties {:c 1}
                         :cumulative-properties {:c 1 :a 1}
-                        :leaves [{:property-canonicals [:a :c]
+                        :example-elements [:c]
+                        :leaves [{:property-elements [:a :c]
                                    :item `(:k (3 :order))}]}]}])))
 
 (deftest hierarchy-node-example-elements-test
   ;; A leaf with duplicate properties gives a different element to
   ;; each node that takes one of them.
-  (let [leaf {:property-canonicals [:a :a]
-              :property-elements [:a1 :a2]
-              :item :i}
-        inner {::hierarchy/hierarchy-node true
-               :properties {:a 1}
-               :cumulative-properties {:a 2}
-               :leaves [leaf]}
-        outer {::hierarchy/hierarchy-node true
-               :properties {:a 1}
-               :cumulative-properties {:a 1}
-               :leaves []
-               :child-nodes [inner]}]
+  (let [a1 '(:a (:x))
+        a2 '(:a (:y))
+        [outer] (hierarchy-by-canonical-info
+                 [{:property-elements [a1 a2] :item :i}
+                  {:property-elements ['(:a (:z))] :item :j}])
+        inner (first (:child-nodes outer))]
+    (is (= (:properties inner) {:a 1}))
     (is (= (count (hierarchy-node-example-elements outer)) 1))
     (is (= (count (hierarchy-node-example-elements inner)) 1))
     (is (check (set (concat (hierarchy-node-example-elements outer)
                             (hierarchy-node-example-elements inner)))
-               #{:a1 :a2}))))
+               #{a1 a2}))))
 
 (deftest hierarchy-node-descendant-cover-test
   ;; The leaf items are marked as selectors, since the cover turns

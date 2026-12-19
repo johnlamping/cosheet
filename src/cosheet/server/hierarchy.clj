@@ -27,6 +27,10 @@
 ;;;                         would have qualified to be leaves of the node,
 ;;;                         except for coming after other non-leaves.
 ;;;           :child-nodes  An optional vector of child nodes.
+;;;      :example-elements  Elements of the node's first descendant leaf
+;;;                         that exemplify its properties, chosen so
+;;;                         that none is also an example element of an
+;;;                         ancestor. Set by hierarchy-by-canonical-info.
 ;;;
 ;;; All the functions below that take a node-or-leaf argument also work
 ;;; on non-hierarchy nodes, which are assumed to be leaves of the hierarchy.
@@ -191,30 +195,47 @@
 ;;;                :item  The item that corresponds to the leaf.
 ;;;   :property-elements  The elements of the item that contribute
 ;;;                       to the cumulative properties of this node
-;;;                       in the hierarchy.
-;;; :property-canonicals  A list of canonical-semantic for each element in
-;;;                       :property-elements, in the same order they appear
-;;;                       in :property-elements. These are the properties
-;;;                       of the leaf in the hierarchy.
+;;;                       in the hierarchy. Their canonical-semantics
+;;;                       are the properties of the leaf in the hierarchy.
 
 ;;; TODO: !!! Rename item-into-map to entity-info-map.
+
+(defn- add-example-elements
+  "Given hierarchy nodes and the set of elements that their ancestors
+  have taken as example elements, return the nodes with
+  :example-elements set on them and on all their descendants."
+  [nodes taken]
+  (mapv (fn [node]
+          (let [example (first (hierarchy-node-descendants node))
+                candidates (remove taken (:property-elements example))
+                examples (multiset-to-generating-values
+                          (:properties node)
+                          (map entity->canonical-semantic candidates)
+                          candidates)]
+            (cond-> (assoc node :example-elements examples)
+              (:child-nodes node)
+              (update :child-nodes add-example-elements
+                      (into taken examples)))))
+        nodes))
 
 (defn hierarchy-by-canonical-info
   "Given a sequence of item info maps, return a hierarchy."
   [item-info-maps]
-  (reduce (fn [hierarchy item-info-map]
-            (append-to-hierarchy
-             hierarchy item-info-map
-             (multiset (:property-canonicals item-info-map)) {}))
-          [] item-info-maps))
+  (-> (reduce (fn [hierarchy item-info-map]
+                (append-to-hierarchy
+                 hierarchy item-info-map
+                 (multiset (map entity->canonical-semantic
+                                (:property-elements item-info-map)))
+                 {}))
+              [] item-info-maps)
+      (add-example-elements #{})))
 
 (defn item-map-by-elements
   "Given an item and a seq of elements of the item that characterize how
    it should fit in a hierarchy, return an item info map."
   [item elements]
   {:item item
-   :property-elements elements
-   :property-canonicals (map entity->canonical-semantic elements)})
+   :property-elements elements})
 
 (defn item-maps-by-elements
   "Given parallel sequences of items in order, and lists of their elements
@@ -246,22 +267,12 @@
     (hierarchy-by-canonical-info item-maps)))
 
 (defn hierarchy-node-example-elements
-  "Given a hierarchy node, return a list of example elements
-  for its properties, with the elements taken from the shallowest leaf.
-  Elements that ancestor nodes take for their properties are passed
-  over, so that a leaf with duplicate properties gives each node a
-  different element."
+  "Given a hierarchy node, return its example elements: elements of its
+  shallowest leaf that exemplify its properties, none of which is also
+  an example element of an ancestor."
   [node-or-leaf]
   (when (hierarchy-node? node-or-leaf)
-    (let [example (first (hierarchy-node-descendants node-or-leaf))
-          [ancestor-properties _ _] (multiset-diff
-                                     (:cumulative-properties node-or-leaf)
-                                     (:properties node-or-leaf))]
-      (multiset-to-generating-values
-       (:properties node-or-leaf)
-       (:property-canonicals example)
-       (:property-elements example)
-       ancestor-properties))))
+    (:example-elements node-or-leaf)))
 
 (defn hierarchy-node-descendant-cover
   "Given a hierarchy node from a hierarchy whose leaves are item maps with

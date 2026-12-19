@@ -788,7 +788,8 @@
                 :leaves (any)
                 :properties {[:forward (id->object single-oid nil) {}] 1}
                 :cumulative-properties {[:forward (id->object single-oid nil)
-                                                {}] 1}}
+                                                {}] 1}
+                :example-elements [(any)]}
                (any) (any) (any) (any)]
               :render-dom render-table-header-DOM
               :get-action-data (default-AD)}]

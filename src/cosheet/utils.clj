@@ -113,21 +113,15 @@
   * a multi-set,
   * a list of keys that, as a multiset, would be a superset of the multiset,
   * a list of values, one for each item in the list of keys.
-  Return a list of values whose paired keys add up to the multi-set.
-  If a multiset of keys to skip is also given, then for each key, that
-  many of its values are passed over before any are taken."
-  ([multiset keys values]
-   (multiset-to-generating-values multiset keys values {}))
-  ([multiset keys values skip]
-   (let [;; A map from key to a vector of values with that key.
-         key-values-map (reduce (fn [map [value key]]
-                                  (update-in map [key] #(conj % value)))
-                                {} (map vector values keys))]
-     (reduce (fn [result [key count]]
-               (concat result (->> (key-values-map key)
-                                   (drop (get skip key 0))
-                                   (take count))))
-             [] multiset))))
+  Return a list of values whose paired keys add up to the multi-set."
+  [multiset keys values]
+  (let [;; A map from key to a list of values with that key.
+        key-values-map (reduce (fn [map [value key]]
+                                 (update-in map [key] #(conj % value)))
+                               {} (map vector values keys))]
+    (reduce (fn [result [key count]]
+              (concat result (take count (key-values-map key))))
+            [] multiset)))
 
 ;;; Disjoint sequences
 

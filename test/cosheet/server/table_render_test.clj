@@ -42,7 +42,8 @@
              [server-test-setup :refer [run-renderer add-order-elements]]
              [model-utils :refer [table-row-condition-object]]
              [flavors :refer [semantic-to-tree semantic-elements
-                              mark-template-as-selector forward-selector-mark]]
+                              mark-template-as-selector forward-selector-mark
+                              query-mark]]
              [table-render :refer :all])
              ; :reload
             ))
@@ -533,7 +534,8 @@
                              " column-header virtual-column")}
            [:component {:relative-id :virtual-label
                         :template (make-sequential-template
-                                   `(~'anything ~forward-selector-mark)
+                                   `(~'anything ~forward-selector-mark
+                                     ~query-mark)
                                    '(anything))
                         :virtual-object-reference-template
                         (make-tree-object [`(~link-type)
@@ -548,7 +550,8 @@
                         :render-dom (virt-DOM)}]
            [:div {:class "wrapped-elements"}
             [:component {:relative-id :virtual-column
-                         :template `(~'anything ~forward-selector-mark)
+                         :template `(~'anything ~forward-selector-mark
+                                     ~query-mark)
                          :width 0.75
                          :incoming-subject-is :sibling
                          :target-item-id c7-id

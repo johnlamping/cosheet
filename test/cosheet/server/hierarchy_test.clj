@@ -406,6 +406,27 @@
                         :leaves [{:property-canonicals [:a :c]
                                    :item `(:k (3 :order))}]}]}])))
 
+(deftest hierarchy-node-example-elements-test
+  ;; A leaf with duplicate properties gives a different element to
+  ;; each node that takes one of them.
+  (let [leaf {:property-canonicals [:a :a]
+              :property-elements [:a1 :a2]
+              :item :i}
+        inner {::hierarchy/hierarchy-node true
+               :properties {:a 1}
+               :cumulative-properties {:a 2}
+               :leaves [leaf]}
+        outer {::hierarchy/hierarchy-node true
+               :properties {:a 1}
+               :cumulative-properties {:a 1}
+               :leaves []
+               :child-nodes [inner]}]
+    (is (= (count (hierarchy-node-example-elements outer)) 1))
+    (is (= (count (hierarchy-node-example-elements inner)) 1))
+    (is (check (set (concat (hierarchy-node-example-elements outer)
+                            (hierarchy-node-example-elements inner)))
+               #{:a1 :a2}))))
+
 (deftest hierarchy-node-descendant-cover-test
   ;; The leaf items are marked as selectors, since the cover turns
   ;; them into queries.

@@ -197,6 +197,8 @@
 ;;;                       in :property-elements. These are the properties
 ;;;                       of the leaf in the hierarchy.
 
+;;; TODO: !!! Rename item-into-map to entity-info-map.
+
 (defn hierarchy-by-canonical-info
   "Given a sequence of item info maps, return a hierarchy."
   [item-info-maps]
@@ -245,14 +247,21 @@
 
 (defn hierarchy-node-example-elements
   "Given a hierarchy node, return a list of example elements
-  for its properties, with the elements taken from the shallowest leaf."
+  for its properties, with the elements taken from the shallowest leaf.
+  Elements that ancestor nodes take for their properties are passed
+  over, so that a leaf with duplicate properties gives each node a
+  different element."
   [node-or-leaf]
   (when (hierarchy-node? node-or-leaf)
-    (let [example (first (hierarchy-node-descendants node-or-leaf))]
+    (let [example (first (hierarchy-node-descendants node-or-leaf))
+          [ancestor-properties _ _] (multiset-diff
+                                     (:cumulative-properties node-or-leaf)
+                                     (:properties node-or-leaf))]
       (multiset-to-generating-values
        (:properties node-or-leaf)
        (:property-canonicals example)
-       (:property-elements example)))))
+       (:property-elements example)
+       ancestor-properties))))
 
 (defn hierarchy-node-descendant-cover
   "Given a hierarchy node from a hierarchy whose leaves are item maps with

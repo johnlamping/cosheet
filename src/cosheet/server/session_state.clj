@@ -18,7 +18,8 @@
    (cosheet.server
     [model-utils :refer [starting-store add-table ordered-tabs-ids-R
                          remove-entity-by-id]]
-    [flavors :refer [make-non-semantic-tree-object forward-selector-mark]]
+    [flavors :refer [make-non-semantic-tree-object forward-selector-mark
+                     query-mark]]
     [format-convert :refer [convert-to-current]]
     [render :refer [top-level-DOM-spec]]
     [dom-manager :refer [make-dom-manager add-root-dom remove-all-doms]])))
@@ -161,8 +162,10 @@
               (make-non-semantic-tree-object
                `(:root-ephemeral
                  ;; These hold the data that control batch edit mode.
-                 (~'anything :batch-query ~forward-selector-mark)
-                 (~'anything :batch-stack ~forward-selector-mark)))))
+                 (~'anything :batch-query ~forward-selector-mark
+                  ~query-mark)
+                 (~'anything :batch-stack ~forward-selector-mark
+                  ~query-mark)))))
 
 (defn add-session-ephemeral-object!
   "Add a session ephemeral object to the store, and return its id."

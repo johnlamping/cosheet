@@ -51,6 +51,7 @@
                               replace-non-selector-anythings-with-nothing
                               add-non-selector-to-fixed-term
                               selector? forward-selector? forward-selector-mark
+                              query-mark
                               transparent? transparent-mark]]
              [order-utils :refer [ordered-entities]])
             ; :reload
@@ -158,7 +159,16 @@
         after (modify-to-non-selector store id)]
     (is (check (canonicalize (to-tree (id->entity id after)))
                (canonicalize (replace-non-selector-anythings-with-nothing
-                              unmarked))))))
+                              unmarked)))))
+  ;; A query mark on the root is removed too.
+  (let [unmarked (make-tree-object [`("x" (~o1 :order))])
+        marked (mark-template-as-selector unmarked)
+        [store id] (add-object (new-element-store)
+                               (make-tree-object
+                                (conj (vec (all-elements marked)) query-mark)))
+        after (modify-to-non-selector store id)]
+    (is (check (canonicalize (to-tree (id->entity id after)))
+               (canonicalize unmarked)))))
 
 (deftest remove-stale-transparency-test
   (let [s0 (add-universal-objects (new-element-store))
@@ -836,14 +846,15 @@
                  [:table
                   :non-semantic
                   `(~(any) :order)
-                  `(~(as-set (make-tree-object
-                              [(as-set
-                                `(~hi-label-obj :forward-selector
-                                  (~(any) :order)))
-                               `(~(any) :order)
-                               :object-selector]))
-                    :row-condition
-                    (~(any) :order))
+                  (as-set
+                   `(~(as-set (make-tree-object
+                               [(as-set
+                                 `(~hi-label-obj :forward-selector
+                                   (~(any) :order)))
+                                `(~(any) :order)
+                                :object-selector :query]))
+                     :row-condition
+                     (~(any) :order)))
                   (as-set
                     `(~'anything
                       (~(any) :order)
@@ -853,7 +864,7 @@
                           (~(any) :order)
                           ~(as-set `(~(any stored-entity?) :forward-selector
                                      (~(any) :order)))
-                          :forward-selector))
+                          :forward-selector :query))
                       :column-headers))
                   `(~(any) :tab-topic)]))))
     (is (= rows []))
@@ -902,7 +913,7 @@
                               [(as-set `(~there-label-obj
                                          (~(any) :order) :forward-selector))
                                `(~(any) :order)
-                               :object-selector]))
+                               :object-selector :query]))
                     (~(any) :order)
                     :row-condition)
                   (as-set
@@ -911,12 +922,12 @@
                                  (~(any) :order)
                                  ~(as-set `(~a-label-obj
                                             (~(any) :order) :forward-selector))
-                                 :forward-selector))
+                                 :forward-selector :query))
                       ~(as-set `(~'anything
                                  (~(any) :order)
                                  ~(as-set `(~b-label-obj
                                             (~(any) :order) :forward-selector))
-                                 :forward-selector))
+                                 :forward-selector :query))
                       :forward-selector :column-headers
                       (~(any) :order)))
                   `(~(any) :tab-topic)]))))

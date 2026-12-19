@@ -53,7 +53,12 @@
 (deftest multiset-to-generating-values-test
   (is (= (set (multiset-to-generating-values
                {:a 1 :b 2} [:a :a :a :b :b :b] [:a1 :a2 :a3 :b1 :b2 :b3]))
-         (set [:a3 :b2 :b3]))))
+         (set [:a3 :b2 :b3])))
+  ;; With a skip, the skipped values are not the ones taken.
+  (is (= (set (concat
+               (multiset-to-generating-values {:a 1} [:a :a] [:a1 :a2] {:a 1})
+               (multiset-to-generating-values {:a 1} [:a :a] [:a1 :a2])))
+         #{:a1 :a2})))
 
 (deftest disjoint-combinations-test
   (is (check (disjoint-combinations [])

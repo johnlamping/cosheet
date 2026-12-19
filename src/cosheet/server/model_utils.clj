@@ -53,7 +53,8 @@
     [flavors :refer [semantic-element? orderable-entity? semantic-elements
                      internal-semantic-to-tree semantic-to-tree
                      selector? object-selector? object-selector-mark
-                     forward-selector-mark selector-marked-elements
+                     forward-selector-mark query-mark
+                     selector-marking-elements
                      transparent? transparency-allowed-to?
                      transparent-mark transparent-mark-elements
                      mark-template-as-selector
@@ -195,12 +196,14 @@
 
 (defn modify-to-non-selector
   "Update the store so that the entity with the given id is no longer a
-  selector: remove its selector markings and replace its 'anything
-  contents with 'nothing."
+  selector: remove its selector and query markings and replace its
+  'anything contents with 'nothing."
   [store id]
   (reduce (fn [store entity]
             (cond-> (reduce remove-entity-by-id store
-                            (map entity-key (selector-marked-elements entity)))
+                            (map entity-key
+                                 (concat (selector-marking-elements entity)
+                                         (content->elements entity :query))))
               (and (element? entity) (= (content entity) 'anything))
               (replace-anything-content-with-nothing entity)))
           store
@@ -441,7 +444,7 @@
     (cond
       (and (stored-entity? template-content)
            (object? template-content)
-           (not (interned-object? template-content))
+           (not (presumed-interned-object? template-content))
            (contains? seen (entity-key template-content)))
       [store nil order seen]
       (not (orderable-entity? template))
@@ -560,7 +563,7 @@
   [store template order position use-bigger seen]
   (assert (object? template) template)
   (let [seen-key (when (and (stored-entity? template)
-                            (not (interned-object? template)))
+                            (not (presumed-interned-object? template)))
                    (entity-key template))]
     (if-let [cached-id (when seen-key (get seen seen-key))]
       [store cached-id order seen]
@@ -877,10 +880,13 @@
    [:table
     `(~(make-tree-object
         (conj (map mark-template-as-selector row-condition-elements)
-              object-selector-mark))
+              object-selector-mark query-mark))
       :row-condition)
     (concat `(~'anything :column-headers ~forward-selector-mark)
-            (map mark-template-as-selector header-elements))]))
+            (map (fn [header]
+                   (add-elements-to-entity (mark-template-as-selector header)
+                                           [query-mark]))
+                 header-elements))]))
 
 (def new-table-object-template
   (table-object-template [`(~(object-type-object '???))]
@@ -901,6 +907,7 @@
   `(~'anything ; a keyword here would make this non-semantic and hence
                ; not orderable
     ~forward-selector-mark
+    ~query-mark
     ) 
   )
 

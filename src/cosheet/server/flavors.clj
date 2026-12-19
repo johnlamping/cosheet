@@ -220,8 +220,8 @@
 ;;;    :object-selector, an object
 ;;;    :forward-selector, a forward element
 ;;;    :reverse-selector, a reverse element
-;;; In addition, the item corresponding to the root of the over all
-;;; query is marked with :query.
+;;; In addition, the item corresponding to the root of all of a query
+;;; is marked with :query.
 
 ;;; The query consists of everything reachable from the root, by
 ;;; following selector links in the indicated directions, and
@@ -289,7 +289,11 @@
   "The element that marks a reverse element as a selector."
   '(:reverse-selector))
 
-(defn selector-marked-elements
+(def query-mark
+  "The element that marks the root entity of a query."
+  '(:query))
+
+(defn selector-marking-elements
   "Return the entity's elements that are selector marks of any kind."
   [entity]
   (concat (content->elements entity :object-selector)

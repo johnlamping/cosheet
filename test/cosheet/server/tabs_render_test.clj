@@ -129,7 +129,7 @@
              [:component
               {:relative-id [(:item-id t2) :D1]
                :width 0.75
-               :template (make-non-semantic-tree-object [:tab "foo"])
+               :template (tab-object-template ["foo"] nil)
                :render-dom (tab-DOM)
                :example-element-ids [(:item-id t2-bar)]
                :parallel-ids [(:item-id t2)]

@@ -13,6 +13,7 @@
                                         label->elements label->content
                                         name-label link-type object-type
                                         make-tree-object make-tree-element
+                                        add-elements-to-entity
                                         uniquely-identified-object?
                                         all-presumed-interned-in-different-store
                                         in-different-store]]
@@ -59,7 +60,7 @@
                               semantic-to-tree object-semantic-to-tree
                               pattern->fixed-term-query
                               object-selector? forward-selector?
-                              forward-selector-mark
+                              forward-selector-mark query-mark
                               transparent? forward-transparent-mark
                               mark-template-as-selector
                               replace-non-selector-anythings-with-nothing]]
@@ -113,19 +114,28 @@
            [`(~o1 :order)])))
 (def jane-object-list
   ;; Jane is a selector. Identified objects aren't marked as selectors,
-  ;; so "Jane" is a plain element, not a name.
-  (mark-template-as-selector
-   (make-tree-object
-    (concat (map add-order-elements
-                 `("Jane" "female"
-                   (45 (~age-label))))
-            ;; A top-level order, as real row objects have.
-            [`(~o2 :order)]))))
+  ;; so "Jane" is a plain element, not a name. She is a query root,
+  ;; and is held by an element of a named object, so that garbage
+  ;; collection keeps her.
+  (add-elements-to-entity
+   (mark-template-as-selector
+    (make-tree-object
+     (concat (map add-order-elements
+                  `("Jane" "female"
+                    (45 (~age-label))))
+             ;; A top-level order, as real row objects have.
+             [`(~o2 :order)])))
+   [query-mark]))
 (def t0 (add-isolated-element base-store table-list))
 (def table-id (second t0))
 (def t1 (add-object (first t0) joe-object-list))
 (def joe-id (second t1))
-(def t2 (add-object (first t1) jane-object-list))
+(def t2 (let [[s1 holder-id] (add-object (first t1)
+                                         (make-tree-object
+                                          [`("Jane holder" (~name-label))]))
+              [s2 h-id] (add-element s1 holder-id "h")
+              [s3 link-id] (add-element s2 h-id (list jane-object-list))]
+          [s3 (id->source s3 link-id)]))
 (def jane-id (second t2))
 (def t3 (update-add-session-ephemeral-object (first t2)))
 (def ephemeral-id (second t3))

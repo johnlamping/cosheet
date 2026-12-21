@@ -15,10 +15,10 @@
                                       to-tree make-reverse-item-id]]
                       [orderable :as orderable]
                       [store :refer [new-element-store update-source
-                                     id->source id->target make-item-id
+                                     id->source id->target
                                      target->ids source->ids
-                                     target-source->ids
-                                     get-new-object-id add-link
+                                     target-source->ids id-valid-link?
+                                     get-new-object-id add-link remove-link
                                      name-label-id id-known-object?]]
                       [store-utils :refer [add-element add-object
                                            add-isolated-element
@@ -51,9 +51,10 @@
                               replace-non-selector-anythings-with-nothing
                               add-non-selector-to-fixed-term
                               selector? forward-selector? forward-selector-mark
+                              reverse-selector-mark object-selector-mark
                               query-mark
                               transparent? forward-transparent-mark
-                              reverse-transparent-mark]]
+                              reverse-transparent-mark root-mark]]
              [order-utils :refer [ordered-entities]])
             ; :reload
             ))
@@ -89,7 +90,9 @@
         (~age-label-object (~o3 :order)))))
 (def joe-list (joe-list-maker (link-type-object "age")))
 
-(def t1 (add-isolated-element (new-element-store) joe-list))
+(def t1 (let [[s holder-id] (add-object (new-element-store)
+                                        (make-tree-object [root-mark]))]
+          (add-element s holder-id joe-list)))
 (def joe-id (second t1))
 (def store (first t1))
 (def joe (id->entity joe-id store))
@@ -140,36 +143,40 @@
          (as-set (all-presumed-interned-in-different-store named-joe-list store))))))
 
 (deftest modify-to-non-selector-test
-  (let [unmarked (make-tree-object
-                  [`("x" (~o1 :order))
-                   `(~'anything (~o2 :order))
-                   `(~(make-tree-object [`(~'anything (~o3 :order))])
-                     (~o4 :order))])
-        [store id] (add-object (new-element-store)
-                               (mark-template-as-selector unmarked))
-        after (modify-to-non-selector store id)]
-    (is (check (canonicalize (to-tree (id->entity id after)))
-               (canonicalize (replace-non-selector-anythings-with-nothing
-                              unmarked)))))
-  ;; A reversed 'anything element also gets 'nothing as its content.
-  (let [unmarked (make-tree-object
-                  [`("x" (~o1 :order))
-                   `((:reverse ~'anything) (~o2 :order))])
-        [store id] (add-object (new-element-store)
-                               (mark-template-as-selector unmarked))
-        after (modify-to-non-selector store id)]
-    (is (check (canonicalize (to-tree (id->entity id after)))
-               (canonicalize (replace-non-selector-anythings-with-nothing
-                              unmarked)))))
-  ;; A query mark on the root is removed too.
-  (let [unmarked (make-tree-object [`("x" (~o1 :order))])
-        marked (mark-template-as-selector unmarked)
-        [store id] (add-object (new-element-store)
-                               (make-tree-object
-                                (conj (vec (all-elements marked)) query-mark)))
-        after (modify-to-non-selector store id)]
-    (is (check (canonicalize (to-tree (id->entity id after)))
-               (canonicalize unmarked)))))
+  ;; The selector objects are held by an element of a named object, so
+  ;; that removing their marks doesn't leave them as garbage. Being
+  ;; held by an element keeps the holding link out of their trees.
+  (let [[s0 holder-id] (add-object (new-element-store)
+                                   (make-tree-object
+                                    [`("Holder" (~name-label))]))
+        [s1 h-id] (add-element s0 holder-id "h")
+        modified (fn [marked]
+                   (let [[store link-id] (add-element s1 h-id (list marked))
+                         id (id->source store link-id)]
+                     (canonicalize
+                      (to-tree (id->entity id (modify-to-non-selector
+                                               store id))))))]
+    (let [unmarked (make-tree-object
+                    [`("x" (~o1 :order))
+                     `(~'anything (~o2 :order))
+                     `(~(make-tree-object [`(~'anything (~o3 :order))])
+                       (~o4 :order))])]
+      (is (check (modified (mark-template-as-selector unmarked))
+                 (canonicalize (replace-non-selector-anythings-with-nothing
+                                unmarked)))))
+    ;; A reversed 'anything element also gets 'nothing as its content.
+    (let [unmarked (make-tree-object
+                    [`("x" (~o1 :order))
+                     `((:reverse ~'anything) (~o2 :order))])]
+      (is (check (modified (mark-template-as-selector unmarked))
+                 (canonicalize (replace-non-selector-anythings-with-nothing
+                                unmarked)))))
+    ;; A query mark on the root is removed too.
+    (let [unmarked (make-tree-object [`("x" (~o1 :order))])
+          marked (mark-template-as-selector unmarked)]
+      (is (check (modified (make-tree-object
+                            (conj (vec (all-elements marked)) query-mark)))
+                 (canonicalize unmarked))))))
 
 (deftest remove-stale-transparency-test
   (let [s0 (add-universal-objects (new-element-store))
@@ -243,10 +250,16 @@
                        (filter #(= (content %) nm))
                        first
                        :item-id))
-        ;; Removing the names un-interns a and b, closing the cycle.
+        ;; Removing the names un-interns a and b, closing the cycle. The
+        ;; links are removed directly, since removing the names as
+        ;; entities would collect the whole unsupported cycle.
+        remove-link-tree (fn remove-link-tree [s id]
+                           (remove-link (reduce remove-link-tree
+                                                s (target->ids s id))
+                                        id))
         store (-> s6
-                  (remove-entity-by-id (name-id s6 a-id "A"))
-                  (remove-entity-by-id (name-id s6 b-id "B")))]
+                  (remove-link-tree (name-id s6 a-id "A"))
+                  (remove-link-tree (name-id s6 b-id "B")))]
     ;; The links could only be built because a and b were interned; now
     ;; they are not.
     (is (interned-object? (id->object a-id s6)))
@@ -849,6 +862,7 @@
                 (make-tree-object
                  [:tab
                   :non-semantic
+                  :root
                   `(~(any) :order)
                   `("hi" (~(any) :order))
                   `(~(any) :tab-topic)]))))
@@ -912,6 +926,7 @@
                 (make-tree-object
                  [:tab
                   :non-semantic
+                  :root
                   `(~(any) :order)
                   `("there" (~(any) :order))
                   `(~(any) :tab-topic)]))))
@@ -921,13 +936,14 @@
                  [:table
                   :non-semantic
                   `(~(any) :order)
-                  `(~(as-set (make-tree-object
-                              [(as-set `(~there-label-obj
-                                         (~(any) :order) :forward-selector))
-                               `(~(any) :order)
-                               :object-selector :query]))
-                    (~(any) :order)
-                    :row-condition)
+                  (as-set
+                   `(~(as-set (make-tree-object
+                               [(as-set `(~there-label-obj
+                                          (~(any) :order) :forward-selector))
+                                `(~(any) :order)
+                                :object-selector :query]))
+                     (~(any) :order)
+                     :row-condition))
                   (as-set
                     `(~'anything
                       ~(as-set `(~'anything
@@ -1015,12 +1031,13 @@
     (let [cleaned (tabs-cleanup (remove-semantic-elements s4 joe-id))]
       (is (= (tab-ids cleaned) (disj (tab-ids s4) joe-tab-id x-tab-id)))
       (is (not (id-known-object? cleaned joe-id))))
-    ;; Deleting a tab whose topic is a table removes the table too.
+    ;; Deleting a tab whose topic is a table removes the table too,
+    ;; since the tab was all that kept it alive.
     (let [table (first (matching-items (make-tree-object [:table]) s4))
           table-tab (content (first (label->elements table :tab-topic)))
           deleted (remove-entity-by-id s4 (:item-id table-tab))]
-      (is (id-known-object? deleted (:item-id table)))
-      (is (not (id-known-object? (tabs-cleanup deleted) (:item-id table)))))))
+      (is (not (id-known-object? deleted (:item-id table))))
+      (is (= (tabs-cleanup deleted) deleted)))))
 
 (deftest avoid-problems-test
   (let [store (starting-store "test")
@@ -1039,15 +1056,16 @@
 
 (deftest remove-entity-by-id-test
   (let [;; Pre-store the link-type-objects so they exist in the store.
-        s0 (-> (new-element-store)
-               add-universal-objects
-               (add-link-type-object "test") first
-               (add-link-type-object "by") first)
+        [s0 holder-id] (-> (new-element-store)
+                           add-universal-objects
+                           (add-link-type-object "test") first
+                           (add-link-type-object "by") first
+                           (add-object (make-tree-object [root-mark])))
         test-label (find-object-by-name s0 "test" (link-type-object ""))
         by-label (find-object-by-name s0 "by" (link-type-object ""))
         by-label-id (:item-id by-label)
         [added-store e1]
-        (add-element s0 (make-item-id "0")
+        (add-element s0 holder-id
                     `("foo" (~test-label)))]
     ;; Orphan case: the "by" label is referenced only by e2, so removing
     ;; e2 also removes the (now orphaned) bare label's own elements.
@@ -1088,6 +1106,79 @@
     (is (= (count (source->ids s3 obj-id)) 1))
     (is (empty? (target->ids removed-store obj-id)))
     (is (empty? (source->ids removed-store obj-id)))))
+
+(deftest garbage-collection-test
+  (let [s0 (add-universal-objects (new-element-store))
+        [s1 fred-id] (add-object s0 (make-tree-object
+                                     [`("Fred" (~name-label))]))
+        [s2 joe-id] (add-object s1 (make-tree-object
+                                    [`("Joe" (~name-label))]))
+        [s3 x-id] (add-object s2 (make-tree-object ["x"]))
+        x (id->object x-id s3)
+        [s4 fred-x-id] (add-element s3 fred-id `(~x))
+        [s5 joe-x-id] (add-element s4 joe-id `(~x))]
+    ;; An unnamed object held by two links survives losing one, and
+    ;; dies with the other, taking its elements.
+    (let [removed (remove-entity-by-id s5 fred-x-id)]
+      (is (id-known-object? removed x-id))
+      (is (= (id->source removed joe-x-id) x-id))
+      (is (not (id-known-object? (remove-entity-by-id removed joe-x-id)
+                                 x-id))))
+    ;; An object with an object type is a root unless it is held
+    ;; transparently. Then it dies with its transparent holder, taking
+    ;; its other holder, and its type dies when nothing else uses it.
+    (let [[s6 type-id] (add-object s5 (object-type-object "Thing"))
+          [s7 _] (add-element s6 x-id `(~(id->object type-id s6)))
+          [s8 holder-id] (add-element s7 fred-id
+                                      `(~x ~forward-transparent-mark))]
+      (is (id-known-object? (remove-entity-by-id s7 fred-x-id) x-id))
+      (let [removed (remove-entity-by-id s8 joe-x-id)]
+        (is (id-known-object? removed x-id))
+        (is (id-known-object? removed type-id)))
+      (let [removed (remove-entity-by-id s8 holder-id)]
+        (is (not (id-known-object? removed x-id)))
+        (is (not (id-valid-link? removed joe-x-id)))
+        (is (not (id-known-object? removed type-id)))))
+    ;; A selector object is supported by a reverse selector element of
+    ;; a query root whose content it is, but not by a selector element
+    ;; marked for the other direction.
+    (let [[s6 query-link-id] (add-element
+                              s5 fred-id
+                              (list (make-tree-object [object-selector-mark
+                                                       query-mark])))
+          query-id (id->source s6 query-link-id)
+          selector (make-tree-object [object-selector-mark])
+          supported (fn [mark]
+                      (let [[s7 element-id] (add-element
+                                             s6 query-id
+                                             (make-tree-element
+                                              selector [mark] :reverse))
+                            selector-id (id->target s7 element-id)
+                            [s8 extra-id] (add-element
+                                           s7 joe-id
+                                           `(~(id->object selector-id s7)))]
+                        (id-known-object? (remove-entity-by-id s8 extra-id)
+                                          selector-id)))]
+      (is (supported reverse-selector-mark))
+      (is (not (supported forward-selector-mark))))
+    ;; An object held by a sub-link of a link whose target is a symbol
+    ;; is supported by that link's source.
+    (let [[s6 anything-id] (add-link s5 'anything fred-id)
+          [s7 _] (add-element s6 anything-id `(~x))
+          removed (-> s7
+                      (remove-entity-by-id fred-x-id)
+                      (remove-entity-by-id joe-x-id))]
+      (is (id-known-object? removed x-id)))))
+
+(deftest remove-table-test
+  ;; Removing a table removes its row condition, which is a query root
+  ;; only while the table holds it.
+  (let [store (starting-store "hi")
+        table (first (matching-items (make-tree-object [:table]) store))
+        condition-id (:item-id (label->content table :row-condition))
+        removed (remove-entity-by-id store (:item-id table))]
+    (is (id-known-object? store condition-id))
+    (is (not (id-known-object? removed condition-id)))))
 
 
 

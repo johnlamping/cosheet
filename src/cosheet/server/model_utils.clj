@@ -10,6 +10,7 @@
                    update-source update-target id->source id->target
                    add-link remove-link declare-ephemeral-id
                    target->ids source->ids id-valid-link?
+                   id-known-object?
                    item-id? link-id? object-id? interned-object-id?
                    generic-primitive?
                    target-label->ids get-new-object-id]]
@@ -20,7 +21,7 @@
                     element? label-element? name-element? id->entity
                     content all-elements forward-elements entity-direction
                     reverse? reverse-id? store-item-id DirectedItemId
-                    make-reverse-item-id
+                    make-reverse-item-id named-object? label-object?
                     containing-elements
                     link-type object-type name-label
                     content->elements label->elements label->element
@@ -54,7 +55,7 @@
     [flavors :refer [semantic-element? orderable-entity? semantic-elements
                      internal-semantic-to-tree semantic-to-tree
                      selector? object-selector? object-selector-mark
-                     forward-selector-mark query-mark
+                     forward-selector-mark query-mark root-mark
                      selector-marking-elements
                      transparent? transparency-allowed-to?
                      transparent-mark-for transparent-mark-elements
@@ -101,7 +102,8 @@
              (update-source
               store (:item-id last-string-item) next-new)
              (first (add-object store (make-non-semantic-tree-object
-                                       [`(~next-new :last-new-string)]))))])))))
+                                       [root-mark
+                                        `(~next-new :last-new-string)]))))])))))
 
 (defn get-n-new-strings
   "Get n new strings"
@@ -111,18 +113,18 @@
               [(conj strings new-string) store]))
           [[] store] (range n)))
 
-(defn- only-name-and-type-semantic-elements?
-  "Return true if every semantic element of the object with the given id
-  is either a name, or has a content that is an object-type object or
-  a universal object. That means that the object carries no
-  information beyond what was present when it was created."
+(defn- minimal-named-object?
+  "Return true if the semantic elements of the object with the given id
+  are at most one name, plus any number of elements whose content is a
+  universal object. That is, the object is as simple as it can be
+  while having a name and being able to form labels."
   [store id]
-  (every? (fn [element]
-            (or (name-element? element)
-                (let [element-content (content element)]
-                  (or (universal-object? element-content)
-                      (object-type-object? element-content)))))
-          (semantic-elements (id->entity id store))))
+  (let [elements (semantic-elements (id->entity id store))]
+    (and (<= (count (filter name-element? elements)) 1)
+         (every? (fn [element]
+                   (or (name-element? element)
+                       (universal-object? (content element))))
+                 elements))))
 
 (defn- has-object-type-label?
   "Return true if the object with the given id has an element whose
@@ -134,50 +136,240 @@
                  (not (universal-object? element-content)))))
         (forward-elements (id->entity id store))))
 
-(defn- links-to-remove
-  "Return a list of ids of links to remove in order to remove the entity
-  with the given id, and all its elements and non-interned objects or
-  minimal interned objects in their contents. Don't recurse into
-  previous-id; our caller will handle that. (This prevents infinite
-  loops when an element contains an object as its source.)  Return the
-  list in an order suitable for removing."
-  [store previous-id id]
-  (assert (item-id? id))
-  (concat
-   ;; First, we have to remove all the elements.
-   (mapcat (partial links-to-remove store id)
-           (cond-> (target->ids store id)
-             ;; Object ids can also be sources.
-             (object-id? id)
-             (concat (remove #(= previous-id %)
-                             (source->ids store id)))))
-   ;; Once all the elements are gone, if the id is a link, we can
-   ;; remove its content, if that is an unnamed object or a trivial
-   ;; named one, it has no object type label, and we are the only
-   ;; reference to it. Finally, remove the link, itself.
-   (when (link-id? id)
-     (concat (let [content-id (id->source store id)]
-               (when (and (object-id? content-id)
-                          (not= content-id previous-id)
-                          (empty? (remove #(= id %)
-                                          (source->ids store content-id)))
-                          (not (has-object-type-label? store content-id))
-                          (or (not (interned-object-id? store content-id))
-                              ;; An interned object that is just a bare
-                              ;; label or class, and that this link is
-                              ;; the only reference to, can have its
-                              ;; elements removed too.
-                              (only-name-and-type-semantic-elements?
-                               store content-id)))
-                 (links-to-remove store id content-id)))
-             [id]))))
+;;; Garbage collection
+
+;;; Removing an entity must remove not just the one entity, but all
+;;; entities that logically depend on it. When we remove an entity, we
+;;; need to find all these dead entities, and then remove them.
+
+;;; A link is dead if either of its endpoints is dead. An object is
+;;; dead if it is the content of a transparent dead link and is not
+;;; uniquely identified, or if it is not a root and no path of live
+;;; elements leads to it from a root.
+
+;;; A selector object is never a root. Neither is a universal object,
+;;; although one is never deleted; it just doesn't support anything.
+;;; For other objects, the roots are:
+;;;   * objects marked :root
+;;;   * objects with an object type that are not held transparently
+;;;   * named objects that are not label objects
+;;;   * label objects with semantic elements beyond a single name and
+;;;     universal objects
+
+;;; Paths have two restrictions. They must:
+;;;   * follow a selector element only in the direction of its mark.
+;;;   * And leave a label object only in the forward direction
+;;;    - because a label object should not support what it labels.
+;;; Any other link may be followed in either direction.
+
+(defn- held-transparently?
+  "Return whether some link holds the object as the content it is
+  transparent toward."
+  [store object-id]
+  (or (some #(transparent? (id->entity % store))
+            (source->ids store object-id))
+      (some #(transparent? (id->entity (make-reverse-item-id %) store))
+            (target->ids store object-id))))
+
+(defn- transparent-content-id
+  "Return the id of the object the link is transparent toward, if any,
+  unless that object is uniquely identified."
+  [store link-id]
+  (let [content (cond (transparent? (id->entity link-id store))
+                      (id->source store link-id)
+                      (transparent? (id->entity (make-reverse-item-id link-id)
+                                                store))
+                      (id->target store link-id))]
+    (when (and (object-id? content)
+               (not (uniquely-identified-object? (id->entity content store))))
+      content)))
+
+(defn- root-object?
+  "Return whether the object is a root: one that can support other objects,
+  including itself."
+  [store object-id]
+  (let [object (id->entity object-id store)]
+    (cond (or (object-selector? object) (universal-object? object))
+          false
+          (label-object? object)
+          (not (minimal-named-object? store object-id))
+          :else
+          (or (seq (content->elements object :root))
+              (named-object? object)
+              (and (has-object-type-label? store object-id)
+                   (not (held-transparently? store object-id)))))))
+
+(defn- object-id-supporting-reverse-link
+  "Return the id of the link's source, if the support path may go from
+  it to the link. Otherwise return nil."
+  [store link-id]
+  (let [source (id->source store link-id)]
+    (when (and (object-id? source)
+               (not (label-object? (id->entity source store)))
+               ;; Not a selector point the wrong way.
+               (not (selector? (id->entity link-id store))))
+      source)))
+
+(defn- link-next-support-candidates
+  "Return the ids of the final objects that any paths that support the
+  link with the given id will traverse: its source, if a path may go
+  from there to the link, plus the first objects its target leads to."
+  [store link-id]
+  (let [source (object-id-supporting-reverse-link store link-id)
+        target (id->target store link-id)
+        from-target (cond (link-id? target)
+                          (link-next-support-candidates store target)
+                          (object-id? target)
+                          [target])]
+    (cond->> from-target
+      source (cons source))))
+
+(defn- object-next-support-candidates
+  "Return the ids of the final objects that any paths that supports the
+  object with the given id will traverse before reaching the object."
+  [store object-id]
+  (concat (keep #(object-id-supporting-reverse-link store %)
+                (target->ids store object-id))
+          (mapcat (fn [link-id]
+                    (when ;; not a selector pointing the wrong way.
+                        (not (selector? (id->entity
+                                         (make-reverse-item-id link-id)
+                                         store)))
+                      (let [target (id->target store link-id)]
+                        (cond (object-id? target)
+                              [target]
+                              (link-id? target)
+                              (link-next-support-candidates store target)))))
+                  (source->ids store object-id))))
+
+(declare remove-dead resolve-to-check remove-dead-object)
+
+;;; The following group of functions removes entities and everything
+;;; that depends on them entities. They pass a state map holding:
+;;;             :store  the store, updated as entities are removed
+;;;          :to-check  objects whose support still needs checking
+;;;   These next two are only updated during resolve-to-check:
+;;;        :known-dead  objects known to be dead: either removed or their
+;;;                     removal is in process
+;;;     :alive-objects  objects known to be alive
+
+(defn remove-entities-by-ids
+  "Remove the entities with the given ids, and all their elements, with
+  the garbage collection that follows done once for all of them."
+  [store ids]
+  (as-> {:store store
+         :to-check #{}
+         :known-dead (set ids)
+         :alive-objects #{}}
+        state
+    ;; All the kills must happen before any support is checked, because
+    ;; support checking can mark objects as alive. Otherwise, an object
+    ;; that has support after one kill might be marked alive by support
+    ;; checking, and the code wouldn't then notice that it was dead
+    ;; after a subsequent kill.
+    (reduce remove-dead state ids)
+    ;; At this point, nothing more will become dead, but we don't yet
+    ;; know what is definitely alive, or of anything that is dead
+    ;; beyond what has already been removed.
+    (into state {})
+    (resolve-to-check state)
+    (:store state)))
+
+(defn- remove-dead-link
+  "Return the state with the link and its elements removed, elements
+  first, with the object the link was transparent toward recorded as
+  dead and removed, unless it is uniquely identified, and with the
+  other objects at its endpoints queued for checking, unless they are
+  known to be dead."
+  [state link-id]
+  (let [store (:store state)]
+    (if (id-valid-link? store link-id)
+      (let [transparent-content (transparent-content-id store link-id)
+            state (cond-> state
+                    transparent-content
+                    (update :known-dead conj transparent-content))
+            endpoints (filter object-id? [(id->source store link-id)
+                                          (id->target store link-id)])]
+        (-> (reduce remove-dead-link state (target->ids store link-id))
+            (update :store remove-link link-id)
+            (update :to-check into (remove (:known-dead state) endpoints))
+            (cond-> transparent-content
+              (remove-dead-object transparent-content))))
+      state)))
+
+(defn- remove-dead-object
+  "Return the state with every link that has the object as an endpoint
+  removed."
+  [state object-id]
+  (let [store (:store state)]
+    (reduce remove-dead-link state (concat (target->ids store object-id)
+                                           (source->ids store object-id)))))
+
+(defn- remove-dead
+  [state id]
+  (if (link-id? id)
+    (remove-dead-link state id)
+    (remove-dead-object state id)))
+
+(defn- find-support
+  "Search from the objects for a root or an object known to be alive,
+  looking first among the objects themselves and then, depth first,
+  from each of them through its support candidates, without entering
+  any object in visited or known to be dead. Return whether support
+  was found, and a set of objects. If it was found, the set is the
+  objects on the path to it, which are known to be alive. If it was
+  not, the set is the visited argument plus every object examined;
+  assuming the search started with visited empty, they are then known
+  to be dead."
+  [state visited object-ids]
+  (let [{:keys [store alive-objects known-dead]} state
+        unvisited (remove (some-fn visited known-dead) object-ids)]
+    (if-let [found (or (some alive-objects unvisited)
+                       (first (filter #(root-object? store %) unvisited)))]
+      [true #{found}]
+      (loop [remaining unvisited
+             visited (into visited unvisited)]
+        (if-let [[object-id & more] (seq remaining)]
+          (let [[found objects]
+                (find-support state visited
+                              (object-next-support-candidates store object-id))]
+            (if found
+              [true (conj objects object-id)]
+              (recur more objects)))
+          [false visited])))))
+
+(defn- check-object
+  "Find out whether the object is dead or alive; update the state with
+  the life or death information that search for its support learned;
+  and if the object is dead, remove it."
+  [state object-id]
+  (let [[found objects] (find-support state #{} [object-id])]
+    (if found
+      (update state :alive-objects into objects)
+      (reduce remove-dead-object
+              (update state :known-dead into objects)
+              objects))))
+
+(defn- resolve-to-check
+  "Resolve the objects in to-check until there are no more to resolve."
+  [state]
+  (loop [state state]
+    (if-let [id (first (:to-check state))]
+      (let [state (update state :to-check disj id)
+            store (:store state)]
+        (recur (if (or (not (id-known-object? store id))
+                       (contains? (:alive-objects state) id)
+                       ;; A universal object is never deleted.
+                       (universal-object? (id->entity id store)))
+                 state
+                 (check-object state id))))
+      state)))
 
 (defn remove-entity-by-id
   "Remove the entity with the given id, and all its elements."
   [store id]
   (assert (item-id? id))
-  (reduce (fn [store id] (remove-link store id))
-          store (links-to-remove store nil id)))
+  (remove-entities-by-ids store [id]))
 
 ;;; TODO: !!! This is currently only used by the obsolete batch-edit
 ;;; code, and in some unit tests. Try to get rid of it once batch-edit
@@ -202,15 +394,19 @@
   selector: remove its selector and query markings and replace its
   'anything contents with 'nothing."
   [store id]
-  (reduce (fn [store entity]
-            (cond-> (reduce remove-entity-by-id store
-                            (map entity-key
-                                 (concat (selector-marking-elements entity)
-                                         (content->elements entity :query))))
-              (and (element? entity) (= (content entity) 'anything))
-              (replace-anything-content-with-nothing entity)))
-          store
-          (selector-sub-entities (id->entity id store))))
+  (let [sub-entities (selector-sub-entities (id->entity id store))]
+    (reduce (fn [store entity]
+              (cond-> store
+                (and (element? entity) (= (content entity) 'anything))
+                (replace-anything-content-with-nothing entity)))
+            (remove-entities-by-ids
+             store
+             (mapcat (fn [entity]
+                       (map entity-key
+                            (concat (selector-marking-elements entity)
+                                    (content->elements entity :query))))
+                     sub-entities))
+            sub-entities)))
 
 (defn ensure-transparent
   "Return the store with the link with the given directed id transparent
@@ -914,7 +1110,7 @@
   given topic object, if there is one."
   [names topic]
   (make-non-semantic-tree-object
-   (cond-> (into [:tab] names)
+   (cond-> (into [:tab root-mark] names)
      topic (conj (make-tree-element topic [:tab-topic] :reverse)))))
 
 (def column-header-template
@@ -952,7 +1148,8 @@
   [tab-name]
   (let [store (add-universal-objects (new-element-store))
         [store _] (add-object store (make-non-semantic-tree-object
-                                     [(list current-format :format)
+                                     [root-mark
+                                      (list current-format :format)
                                       (list initial :unused-orderable)]))]
     (if tab-name
       (let [[tab store] (specialize-generic
@@ -1094,30 +1291,17 @@
         (seq (remove #(seq (content->elements % :tab-topic))
                      (forward-elements topic))))))
 
-(defn- table-has-tab?
-  "Return whether the table is the topic of some tab."
-  [table]
-  (some #(seq (content->elements % :tab-topic)) (forward-elements table)))
-
 (defn tabs-cleanup
   "Return the store with every tab removed whose topic is an item that
-  no longer exists or is an object about which nothing else is known,
-  and with every table removed that is no longer the topic of a tab.
+  no longer exists or is an object about which nothing else is known.
   Removing the tab also removes the link that made the item its topic."
   [store]
-  (as-> store store
-    (reduce (fn [store tab]
-              (cond-> store
-                (not (tab-topic-known? (id->entity (:item-id tab) store)))
-                (remove-entity-by-id (:item-id tab))))
-            store
-            (matching-items tab-query store))
-    (reduce (fn [store table]
-              (cond-> store
-                (not (table-has-tab? (id->entity (:item-id table) store)))
-                (remove-entity-by-id (:item-id table))))
-            store
-            (matching-items (make-tree-object [:table]) store))))
+  (reduce (fn [store tab]
+            (cond-> store
+              (not (tab-topic-known? (id->entity (:item-id tab) store)))
+              (remove-entity-by-id (:item-id tab))))
+          store
+          (matching-items tab-query store)))
 
 (defn add-table
   "Given a sequence of rows, each a sequence of values,

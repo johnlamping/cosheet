@@ -554,6 +554,16 @@
         caller-data])
      nil))))
 
+;;; Root mark
+
+;;; Objects in the store normally stay alive only while something
+;;; leads to them. An object marked with :root stays alive on its own.
+
+(def root-mark
+  "The element that marks an object that stays alive on its own, rather
+  than only while something leads to it."
+  '(:root))
+
 ;;; Weaker flavors
 
 ;;; We have various list forms of entities for different purposes:

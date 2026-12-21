@@ -19,7 +19,7 @@
     [model-utils :refer [starting-store add-table ordered-tabs-ids-R
                          remove-entity-by-id]]
     [flavors :refer [make-non-semantic-tree-object forward-selector-mark
-                     query-mark]]
+                     query-mark root-mark]]
     [format-convert :refer [convert-to-current]]
     [render :refer [top-level-DOM-spec]]
     [dom-manager :refer [make-dom-manager add-root-dom remove-all-doms]])))
@@ -161,6 +161,7 @@
   (add-object immutable-store
               (make-non-semantic-tree-object
                `(:root-ephemeral
+                 ~root-mark
                  ;; These hold the data that control batch edit mode.
                  (~'anything :batch-query ~forward-selector-mark
                   ~query-mark)

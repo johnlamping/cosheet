@@ -23,8 +23,8 @@
              [flavors :refer [semantic-to-tree semantic-elements
                               forward-selector-mark
                               selector-object-semantic-to-tree
-                              pattern->fixed-term-query
-                              selector->fixed-term-query
+                              pattern->term-query
+                              selector->term-query
                               fixed-term-to-template
                               add-non-selector-to-fixed-term
                               updating-selector-immutable]]
@@ -186,7 +186,7 @@
   elements of the node must not satisfy, because they are covered
   by sub-nodes."
   [node]
-  (map #(pattern->fixed-term-query (semantic-to-tree (:entity %)))
+  (map #(pattern->term-query (semantic-to-tree (:entity %)))
        (hierarchy-node-non-immediate-descendant-cover node)))
 
 (defn table-header-node-specification
@@ -446,7 +446,7 @@
 (defn table-row-ids-R
   "Return a reporter whose value is the row ids for the table, in order."
   [row-template mutable-store]
-  (let [row-query (-> (pattern->fixed-term-query row-template)
+  (let [row-query (-> (pattern->term-query row-template)
                       add-non-selector-to-fixed-term)
         matching-ids-R (matching-item-ids-R row-query mutable-store)]
     (ordered-ids-R matching-ids-R mutable-store)))
@@ -454,7 +454,7 @@
 (defn table-hierarchy-leaf-column-description
   [parent-node node]
   (let [leaf (first (:leaves node))
-        query (selector->fixed-term-query (:entity leaf))
+        query (selector->term-query (:entity leaf))
         competitors (when (and  parent-node (empty? (:properties node)))
                       (hierarchy-node-non-immediate-descendant-cover
                        parent-node))]
@@ -463,7 +463,7 @@
              :width 0.75}
       (seq competitors) 
       (assoc :competing-ids (map #(:item-id (:entity %)) competitors) 
-             :disqualifications (map #(selector->fixed-term-query (:entity %))
+             :disqualifications (map #(selector->term-query (:entity %))
                                      competitors)))))
 
 (defn table-hierarchy-node-column-descriptions

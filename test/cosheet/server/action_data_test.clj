@@ -24,7 +24,7 @@
                                                   order-recursively]]
                              [flavors :refer [semantic-to-tree
                                               semantic-elements
-                                              forward-selector-mark]]
+                                              mark-template-as-selector]]
                              [server-test-setup :refer [add-order-elements]]
                              [render-utils :refer [make-sequential-template]])
             ; :reload
@@ -77,11 +77,11 @@
                 ("married" (~o2 :order))
                 (45 (~o4 :order)
                     (~age-label-object (~o4 :order)))))
-(def jane-list `("Jane" (~o1 :order)
-                 ~forward-selector-mark
-                 ("female" (~o2 :order))
-                 (45 (~o3 :order)
-                     (~age-label-object (~o3 :order)))))
+(def jane-list (mark-template-as-selector
+                `("Jane" (~o1 :order)
+                  ("female" (~o2 :order))
+                  (45 (~o3 :order)
+                      (~age-label-object (~o3 :order))))))
 (def dup-list `("dup" (~o1 :order)
                 ("female" (~o2 :order))
                 ("female" (~o3 :order))))

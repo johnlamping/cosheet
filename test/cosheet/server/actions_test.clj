@@ -23,7 +23,7 @@
              [query :refer [matching-elements matching-items
                             make-variable-query]]
              [store :refer [new-element-store new-mutable-store
-                            name-label-id target->ids id->source
+                            name-label-id target->ids source->ids id->source
                             target-label->ids
                             current-store id-valid-link? id-known?
                             id->target id->string
@@ -55,10 +55,11 @@
                                   update-add-element-with-order-and-ephemeral
                                   tab-query tab-topic
                                   add-at-end-of-tabs
-                                  tab-object-template]]
+                                  tab-object-template
+                                  table-row-condition-id]]
              [flavors :refer [entity->canonical-semantic semantic-elements
                               semantic-to-tree object-semantic-to-tree
-                              pattern->fixed-term-query
+                              pattern->term-query
                               object-selector? forward-selector?
                               forward-selector-mark query-mark
                               transparent? forward-transparent-mark
@@ -114,19 +115,21 @@
            [`(~o1 :order)])))
 (def jane-object-list
   ;; Jane is a selector. Identified objects aren't marked as selectors,
-  ;; so "Jane" is a plain element, not a name. She is a query root,
-  ;; and is held by an element of a named object, so that garbage
-  ;; collection keeps her.
-  (add-elements-to-entity
-   (mark-template-as-selector
-    (make-tree-object
-     (concat (map add-order-elements
-                  `("Jane" "female"
-                    (45 (~age-label))))
-             ;; A top-level order, as real row objects have.
-             [`(~o2 :order)])))
-   [query-mark]))
-(def t0 (add-isolated-element base-store table-list))
+  ;; so "Jane" is a plain element, not a name. She is held by an
+  ;; element of a named object, so that garbage collection keeps her.
+  (mark-template-as-selector
+   (make-tree-object
+    (concat (map add-order-elements
+                 `("Jane" "female"
+                   (45 (~age-label))))
+            ;; A top-level order, as real row objects have.
+            [`(~o2 :order)]))))
+(def t0 (let [[s1 table-id] (add-isolated-element base-store table-list)
+              ;; A top-level order, as real row conditions have.
+              [s2 _] (add-element s1 (id->source
+                                       s1 (table-row-condition-id table-id s1))
+                                  `(~o3 :order))]
+          [s2 table-id]))
 (def table-id (second t0))
 (def t1 (add-object (first t0) joe-object-list))
 (def joe-id (second t1))
@@ -180,7 +183,7 @@
     (is (current-content-matches-from? store friend-id "Joe"))
     (is (not (current-content-matches-from? store friend-id "Jane"))))
   ;; Test uninterned objects.
-  (let [common-elements [`("" (~name-label)
+  (let [common-elements [`(~'nothing (~name-label)
                            `(~o5 :order))
                           `(~link-type)]
         ;; Make two objects that differ only in a non-semantic element
@@ -358,11 +361,10 @@
   ;; Test that setting a column to 'anything does nothing.
   (let [[store columns-id] (add-isolated-element
                             store
-                            `(~'anything :column-headers ~forward-selector-mark
-                              (~'anything ~forward-selector-mark
-                               (~name-label (~o1 :order)
-                                ~forward-selector-mark)
-                               (~o1 :order))))
+                            (mark-template-as-selector
+                             `(~'anything :column-headers
+                               (~'anything (~name-label (~o1 :order))
+                                (~o1 :order)))))
         columns (id->entity columns-id store)
         column1 (first (matching-elements `(~'anything (~name-label))
                                           columns))
@@ -374,17 +376,29 @@
     (is (= (id->source (or new-store store) (:item-id name-header))
            (:item-id name-label))))
   ;; Giving a selector object's generic name real content makes it
-  ;; uniquely identified, so it stops being a selector.
+  ;; uniquely identified, so a non-selector object with the name and
+  ;; the selector's semantics replaces it, in its holder, and the new
+  ;; name is selected.
   (let [[s1 name-id] (add-element store jane-id
-                                  `(~'anything (~name-label)
-                                    ~forward-selector-mark (~o5 :order)))
+                                  (add-elements-to-entity
+                                   (mark-template-as-selector
+                                    `(~'anything (~name-label)))
+                                   [`(~o5 :order)]))
+        holder-id (first (source->ids s1 jane-id))
         new-store (do-set-content s1 (assoc stub-args
                                             :subject-ids [name-id]
                                             :from "" :to "Fred"))
-        new-jane (id->entity jane-id new-store)]
-    (is (uniquely-identified-object? new-jane))
-    (is (not (object-selector? new-jane)))
-    (is (not (forward-selector? (id->entity (:item-id jane-age) new-store)))))
+        fred (find-object-by-name new-store "Fred" (make-tree-object []))]
+    (is (not (id-known-object? new-store jane-id)))
+    (is (not (object-selector? fred)))
+    (is (check (map semantic-to-tree (semantic-elements fred))
+               (as-set [`("Fred" (~(in-different-store name-label new-store)))
+                        '("Jane") '("female")
+                        `(45 (~(in-different-store age-label new-store)))])))
+    (is (= (id->source new-store holder-id) (:item-id fred)))
+    (is (check (:ephemeral-data new-store)
+               {:following-selection-by-ids
+                [nil [(:item-id (label->element fred name-label))]]})))
   ;; A reverse element's content is the target of its link. Setting it
   ;; to text makes a new object holding the text, and re-points the
   ;; target to that object.
@@ -406,7 +420,7 @@
                      s (assoc stub-args
                               :subject-ids [reverse-holder-id]
                               :template (list (make-tree-object
-                                               `(("" (~name-label)))))
+                                               `((~'nothing (~name-label)))))
                               :from "Joe" :to "Fred"))
           new-target (id->target (or new-store s) holder-id)]
       (is (some? new-store))
@@ -419,15 +433,15 @@
   ;; A transparent element holding an object with only a generic name
   ;; loses its mark when its content becomes text, and when the object
   ;; is given a real name.
-  (let [[s0 object-id] (add-object store
-                                   (make-tree-object [`("" (~name-label))]))
+  (let [[s0 object-id] (add-object
+                        store (make-tree-object [`(~'nothing (~name-label))]))
         object (id->object object-id s0)
         [s1 holder-id] (add-element s0 joe-id
                                     (list object forward-transparent-mark))
         [s2 other-holder-id] (add-element
                               s1 jane-id
                               (list object forward-transparent-mark))
-        name-id (:item-id (first (matching-elements "" object)))]
+        name-id (:item-id (first (matching-elements 'nothing object)))]
     (is (not (transparent?
               (id->entity holder-id
                           (do-set-content s2 (assoc stub-args
@@ -441,7 +455,7 @@
 
 (deftest set-object-reference-content-test
   (let [header-id (first header-ids)
-        bare-template (list (make-tree-object `(("" (~name-label)))))
+        bare-template (list (make-tree-object `((~'nothing (~name-label)))))
         run (fn [subject-ids to]
               (set-object-reference-content
                store {:subject-ids subject-ids :template bare-template
@@ -453,7 +467,7 @@
           name-element (first (label->elements object name-label))]
       (is (object-id? (id->source new-store header-id)))
       (is (object-selector? object))
-      (is (= (content name-element) ""))
+      (is (= (content name-element) 'anything))
       (is (forward-selector? name-element)))
     ;; A non-generic name on a selector makes a non-selector object.
     (let [new-store (run [header-id] "Fred")
@@ -472,7 +486,8 @@
       (is (not= (:item-id header-object) (:item-id label-object)))
       (is (object-selector? header-object))
       (is (not (object-selector? label-object)))
-      (is (= (content (first (label->elements label-object name-label))) "")))
+      (is (= (content (first (label->elements label-object name-label)))
+             'nothing)))
     ;; A template whose generic name is 'anything, as a label template
     ;; has, gives the object only the name that was set.
     (let [label-id (:item-id joe-age-label)
@@ -517,8 +532,8 @@
         sally-name-id (:item-id sally-name)
         ;; We include an empty name in the templates, to make sure
         ;; that is handled correctly.
-        bare-template (make-tree-object `[("" (~name-label))])
-        foo-template (make-tree-object `[("" (~name-label)) "foo"])
+        bare-template (make-tree-object `[(~'nothing (~name-label))])
+        foo-template (make-tree-object `[(~'nothing (~name-label)) "foo"])
         ;; Now, render the nesting doms: the holding element, the
         ;; object inside, and its name.
         holder-dom-spec {:relative-id fred-holder-id
@@ -766,9 +781,9 @@
   (is (not (do-make-name store
                          (assoc stub-args
                                 :subject-ids [(:item-id joe-age)]))))
-  ;; Naming a selector object makes it uniquely identified, so it stops
-  ;; being a selector: its markings go, and its 'anythings become
-  ;; 'nothing.
+  ;; Naming a selector object makes it uniquely identified, so a
+  ;; non-selector object with the name replaces it, with its
+  ;; 'anythings become 'nothing, and the new name is selected.
   (let [jane-name-id (:item-id (first (matching-elements "Jane" jane)))
         blanked (do-set-content store (assoc stub-args
                                              :subject-ids [(:item-id jane-age)]
@@ -776,11 +791,17 @@
         _ (is (= (id->source blanked (:item-id jane-age)) 'anything))
         new-store (do-make-name blanked (assoc stub-args
                                                :subject-ids [jane-name-id]))
-        new-jane (id->entity jane-id new-store)]
-    (is (uniquely-identified-object? new-jane))
+        new-jane (find-object-by-name new-store "Jane" (make-tree-object []))]
+    (is (not (id-known-object? new-store jane-id)))
     (is (not (object-selector? new-jane)))
-    (is (not (forward-selector? (id->entity (:item-id jane-age) new-store))))
-    (is (= (id->source new-store (:item-id jane-age)) 'nothing)))
+    (is (check (map semantic-to-tree (semantic-elements new-jane))
+               (as-set [`("Jane" (~(in-different-store name-label new-store)))
+                        '("female")
+                        `(~'nothing (~(in-different-store age-label
+                                                           new-store)))])))
+    (is (check (:ephemeral-data new-store)
+               {:following-selection-by-ids
+                [nil [(:item-id (label->element new-jane name-label))]]})))
   ;; Naming an object held by a transparent element removes the mark.
   (let [[s0 object-id] (add-object store
                                    (make-tree-object [`("x" (~o3 :order))]))
@@ -790,7 +811,18 @@
         x-id (:item-id (first (matching-elements "x" object)))
         new-store (do-make-name s1 (assoc stub-args
                                           :subject-ids [x-id]))]
-    (is (not (transparent? (id->entity holder-id new-store))))))
+    (is (not (transparent? (id->entity holder-id new-store)))))
+  ;; Naming a table's row condition would make it identify one object,
+  ;; rather than describe rows, so the change is abandoned, and
+  ;; nothing is selected.
+  (let [row-condition-id (id->source store (table-row-condition-id
+                                             table-id store))
+        [s1 x-id] (add-element store row-condition-id
+                               (add-elements-to-entity
+                                (mark-template-as-selector "Fred")
+                                [`(~o5 :order)]))
+        new-store (do-make-name s1 (assoc stub-args :subject-ids [x-id]))]
+    (is (= new-store s1))))
 
 (deftest do-make-object-test
   ;; When the argument is the content of an element (its subject is the
@@ -1064,7 +1096,7 @@
                                :column-ids [first-header-id]
                                :client-id (relative-ids->client-id
                                            [table-id jane-id first-header-id])})
-        row-pattern (pattern->fixed-term-query
+        row-pattern (pattern->term-query
                      (make-tree-object row-condition-elements))
         rows (matching-items row-pattern store)
         new-rows (matching-items row-pattern new-store)]
@@ -1105,7 +1137,7 @@
                                :table-id table-id
                                :row-id jane-id})
         [new-store client-data] (normalize-handler-response result store)
-        row-condition (pattern->fixed-term-query
+        row-condition (pattern->term-query
                        (make-tree-object row-condition-elements))
         rows (matching-items row-condition store)
         new-rows (matching-items row-condition new-store)]

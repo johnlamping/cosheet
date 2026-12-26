@@ -17,7 +17,7 @@
                     repetition-avoiding-threaded-traverse
                     mutable-entity? store-item-id in-different-store
                     stored-entity? label->forward-elements
-                    label->reverse-elements]]
+                    label->reverse-elements replace-matching-contents]]
     [store :refer [id-known?]]
     [query :refer [make-not-query make-variable-query special-form?
                    variable-query? variable-name variable-qualifier
@@ -293,13 +293,6 @@
   "The element that marks the root entity of a query."
   '(:query))
 
-(defn selector-marking-elements
-  "Return the entity's elements that are selector marks of any kind."
-  [entity]
-  (concat (content->elements entity :object-selector)
-          (content->elements entity :forward-selector)
-          (content->elements entity :reverse-selector)))
-
 (defn object-selector?
   "Return whether the entity is an object marked as a selector."
   [entity]
@@ -391,22 +384,6 @@
                        (selector-elements entity)
                        (entity-direction entity))))
 
-(defn selector-sub-entities
-  "Returns the selector entities, starting from the given one, that are
-  reachable via selectors. We include a starting entity that is an
-  interned object, if it is also marked as a selector - presumably
-  because it is in the process of getting its selector marking
-  removed."
-  [entity]
-  (repetition-avoiding-threaded-traverse
-   entity
-   (fn [_ entity _ entities]
-     (if (selector? entity)
-       [(entity-with-only-selector-elements entity) (conj entities entity)]
-       [:entity/omit entities]))
-   nil
-   []))
-
 (defn selector-non-interned-sub-objects
   "Return the non-interned objects that are reachable from the
   starting-entity it via selectors. Don't include the starting-entity."
@@ -447,12 +424,18 @@
 (defn selector-to-tree
   "Like semantic-to-tree, but only includes entities that are
   selectors. If an object that isn't a selector is encountered as a
-  content, it will appear in the tree, but with no elements."
-  [immutable-entity]
-  (internal-semantic-to-tree immutable-entity
-                             (fn [entity]
-                               (when (selector? entity)
-                                 (selector-elements entity)))))
+  content, it will appear in the tree, but with no elements. If
+  element-ids-to-exclude is given, omit any elements whose ids are in
+  it."
+  ([immutable-entity]
+   (selector-to-tree immutable-entity nil))
+  ([immutable-entity element-ids-to-exclude]
+   (internal-semantic-to-tree
+    immutable-entity
+    (remove-elements-fn (fn [entity]
+                          (when (selector? entity)
+                            (selector-elements entity)))
+                        element-ids-to-exclude))))
 
 (defn ordered-selector-elements
   "Return the selector semantic elements of an entity, in the order that
@@ -582,9 +565,17 @@
 ;;;    generic: a pattern or template that has '??? to indicate values
 ;;;             that need to be filled in with unique strings.
 
-(defn transform-pattern-toward-fixed-term
+(defn selector->simple-term
+  "Convert the selector entity to a tree, and change 'anything and
+  'nothing to nil."
+  [selector-entity]
+  (assert (selector? selector-entity) selector-entity)
+  (replace-matching-contents (selector-to-tree selector-entity)
+                             #{'anything 'nothing} nil))
+
+(defn transform-pattern-toward-term
   "Given a pattern, alter it in accordance with the options. Specifically:
-    * Replace 'anything by nil.
+    * Replace 'anything and 'nothing by nil.
     * Replace conflux-tree-objects with reference variables. The first
       occurrence of a conflux gets a fresh name and a qualifier whose
       elements are the original conflux's elements; later occurrences
@@ -605,7 +596,7 @@
   (assert (tree-entity? pattern))
   (letfn [(pre-fn [_ entity _ conflux-map]
             (cond
-              (= entity 'anything)
+              (#{'anything 'nothing} entity)
               [nil conflux-map]
 
               (conflux-tree-object? entity)
@@ -678,41 +669,39 @@
                     pattern pre-fn post-fn {})]
       tree)))
 
-(defn selector->fixed-term
-  "Convert the selector entity to a list, and change 'anything to nil."
-  [selector-entity]
-  (assert (selector? selector-entity) selector-entity)
-  (-> selector-entity
-      selector-to-tree
-      (transform-pattern-toward-fixed-term {})))
+(defn pattern->term
+  "Given a pattern, change 'anything and 'nothing to nil, and replace
+  loops with variables, so it works as a term."
+  [pattern]
+  (transform-pattern-toward-term pattern {}))
 
-(defn selector->fixed-term-with-negations
+(defn selector->term-with-negations
   "Given a selector entity, alter it to work as a query that assumes
   everything it is querying over is semantic. Specifically:
-    * Replace 'anything by nil.
+    * Replace 'anything and 'nothing by nil.
     * If an element is not a label, then require it to not match labels."
   [selector-entity]
   (assert (selector? selector-entity) selector-entity)
   (-> selector-entity
       selector-to-tree
-      (transform-pattern-toward-fixed-term {:require-not-type true})))
+      (transform-pattern-toward-term {:require-not-type true})))
 
-(defn pattern->fixed-term-query
+(defn pattern->term-query
   "Given a pattern, alter it to work as a fixed-term query. Specifically:
-    * Replace 'anything by nil.
+    * Replace 'anything and 'nothing by nil.
     * If an element is not a label, require it not to not match labels.
     * Make it only match semantic items: add a '(nil :order) element to
       an element with nil content and to an object, and require a
       non-interned object not to have a :non-semantic element."
   [pattern]
-  (transform-pattern-toward-fixed-term
+  (transform-pattern-toward-term
    pattern {:require-not-type true :require-semantic true}))
 
-(defn selector->fixed-term-query
+(defn selector->term-query
   "Given an selector entity, turn it into a fixed-term query."
   [selector-entity]
   (assert (selector? selector-entity) selector-entity)
-  (pattern->fixed-term-query (selector-to-tree selector-entity)))
+  (pattern->term-query (selector-to-tree selector-entity)))
 
 
 (defn add-non-selector-to-fixed-term

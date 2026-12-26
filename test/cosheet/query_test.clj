@@ -582,13 +582,13 @@
 (deftest matching-elements-test
   (is (= (matching-elements '(nil ("a")) '(nil (1 ("A" 3)) (3 (4 5))))
          ['(1 ("A" 3))]))
-  (let [blank-label-template `(~(make-tree-object [`(~link-type)
-                                                   `("" (~name-label))]))
+  (let [age-label-template `(~(make-tree-object [`(~link-type)
+                                                 `("Fred" (~name-label))]))
         [sa ia] (get-new-object-id (new-element-store))
         ib (make-item-id "ib") ;; a named object
         [sc oid1] (get-new-object-id sa)
-        [sd blank-label-element-id] (add-element sc oid1 blank-label-template)
-        [sda lx] (add-element sd blank-label-element-id blank-label-template)
+        [sd age-label-element-id] (add-element sc oid1 age-label-template)
+        [sda lx] (add-element sd age-label-element-id age-label-template)
         [s1 id1] (add-element sda ia '(1 ("a" 3)))
         [s2 id2] (add-element s1 ia '(3 (4 5)))
         [s3 id3] (add-element s2 ib '(1 ("a" 4)))
@@ -633,23 +633,23 @@
       (is (= (matching-elements term (id->object ib s))
              nil)))
     ;; Test matching a label template.
-    (is (= (matching-elements blank-label-template (id->object oid1 s))
-           [(id->element blank-label-element-id s)]))
+    (is (= (matching-elements age-label-template (id->object oid1 s))
+           [(id->element age-label-element-id s)]))
     ;; Test matching a label template in a store.
     (is (= (matching-elements (all-presumed-interned-in-different-store
-                               blank-label-template s)
+                               age-label-template s)
                               (id->object oid1 s))
-           [(id->element blank-label-element-id s)]))
+           [(id->element age-label-element-id s)]))
     ;; Test matching a label template in a store.
     (is (= (matching-elements (all-presumed-interned-in-different-store
-                               blank-label-template s)
-                              (id->element blank-label-element-id s))
+                               age-label-template s)
+                              (id->element age-label-element-id s))
            [(id->element lx s)]))
     ;; Test matching a label template in a different store.
     (is (= (matching-elements (all-presumed-interned-in-different-store
-                               blank-label-template sa)
+                               age-label-template sa)
                               (id->object oid1 s))
-           [(id->element blank-label-element-id s)]))
+           [(id->element age-label-element-id s)]))
     ;; Test a complex term that can match the element more than one
     ;; way.  (There had been a bug where this would return the same
     ;; element multiple times.)

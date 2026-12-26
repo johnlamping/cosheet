@@ -677,7 +677,7 @@
                           (assoc basic-dom-specification
                                  :relative-id fred-holder-id
                                  :template `(~(make-tree-object
-                                               [`("" (~name-label))])))
+                                               [`(~'nothing (~name-label))])))
                           store)
         ;; We expect a component, which we also run, to make sure it is right.
         [_ spec] dom
@@ -688,14 +688,15 @@
                             :target-item-id fred-oid,
                             :relative-id :content
                             :template `(~(make-tree-object
-                                          [`("" (~name-label))]))
+                                          [`(~'nothing (~name-label))]))
                             :render-dom render-object-reference-DOM-R
                             :recursively-non-editable true
                             :get-action-data (pass-AD)}]))
     (is (check inner-dom
                [:component {:width 1.5
                             :class "selectable element object-reference"
-                            :template `(~(make-tree-object [`("" (~name-label))]))
+                            :template `(~(make-tree-object
+                                          [`(~'nothing (~name-label))]))
                             :relative-id fred-name-id
                             :object-reference-id fred-oid
                             :render-dom render-item-DOM-R

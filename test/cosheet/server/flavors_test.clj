@@ -233,14 +233,14 @@
                               (id->object id s2)))
                (canonicalize (make-tree-object ["x" `(~y-object)]))))))
 
-(deftest transform-pattern-toward-fixed-term-test
+(deftest transform-pattern-toward-term-test
   (let [pattern (make-tree-element
                  [:object]
                  ['anything
                   `(~(make-tree-object `((~link-type))))
                   `(~(make-tree-object `("a")))]
                  :reverse)]
-    (is (check (transform-pattern-toward-fixed-term
+    (is (check (transform-pattern-toward-term
                 pattern {})
                (make-tree-element
                  [:object]
@@ -248,7 +248,7 @@
                   `(~(make-tree-object `((~link-type))))
                   `(~(make-tree-object `("a")))]
                  :reverse)))
-    (is (check (transform-pattern-toward-fixed-term
+    (is (check (transform-pattern-toward-term
                 pattern {:require-not-type true})
                (make-tree-element
                  (make-tree-object `(~(make-not-query `(~link-type))
@@ -259,7 +259,7 @@
                                          ~(make-not-query `(~link-type))
                                          ~(make-not-query `(~object-type)))))]
                  :reverse)))
-    (is (check (transform-pattern-toward-fixed-term
+    (is (check (transform-pattern-toward-term
                 pattern {:require-not-type true
                          :require-semantic true})
                (make-tree-element
@@ -279,7 +279,7 @@
                  :reverse)))
   ;; In cyclic-shared-store, a is reachable via two paths (the back-
   ;; link from b and z-link's sub-element), so to-tree preserves a as
-  ;; a conflux-tree-object. transform-pattern-toward-fixed-term
+  ;; a conflux-tree-object. transform-pattern-toward-term
   ;; substitutes each occurrence with a reference variable (the first
   ;; carries a qualifier whose elements are the conflux's elements;
   ;; the second uses just the name). Using the term as a query against
@@ -287,7 +287,7 @@
   (let [{:keys [cyclic-shared-store a-id]} (cyclic-and-shared-a-b-stores)
         item-a (id->object a-id cyclic-shared-store)
         pattern (to-tree item-a)
-        fixed-term (transform-pattern-toward-fixed-term pattern {})
+        fixed-term (transform-pattern-toward-term pattern {})
         v-name (label->content fixed-term :cosheet.query/name)
         inner-var (make-variable-query v-name :reference true :form :object)]
     ;; The element order of the stored object is incidental, so
@@ -314,7 +314,7 @@
                  (make-tree-id 1)
                  ["x"
                   `(~(make-conflux-tree-object (make-tree-id 1) []))])
-        fixed-term (transform-pattern-toward-fixed-term pattern {})
+        fixed-term (transform-pattern-toward-term pattern {})
         v-name (variable-name fixed-term)
         inner-var (make-variable-query v-name :reference true :form :object)]
     (is (= fixed-term
@@ -328,7 +328,7 @@
   (let [pattern `("y"
                   ~(make-conflux-tree-object (make-tree-id 1) ["x"])
                   ~(make-conflux-tree-object (make-tree-id 1) []))
-        fixed-term (transform-pattern-toward-fixed-term pattern {})
+        fixed-term (transform-pattern-toward-term pattern {})
         variable (content (first (all-elements fixed-term)))]
     (is (check variable
                (make-variable-query
@@ -341,7 +341,7 @@
                  ~(make-tree-element variable [])))))
   ;; All changes should apply to the qualifier elements.
   (let [pattern (make-conflux-tree-object (make-tree-id 1) ['anything "x"])
-        fixed-term (transform-pattern-toward-fixed-term
+        fixed-term (transform-pattern-toward-term
                     pattern {:require-semantic true})
         v-name (label->content fixed-term :cosheet.query/name)]
     (is (= fixed-term
@@ -411,14 +411,14 @@
   (let [pattern (make-conflux-tree-object
                  (make-tree-id 1)
                  ["x" `(~(make-conflux-tree-object (make-tree-id 1) []))])
-        fixed-term (transform-pattern-toward-fixed-term pattern {})]
+        fixed-term (transform-pattern-toward-term pattern {})]
     (is (check (canonicalize (fixed-term-to-template fixed-term))
                (canonicalize pattern))))
   ;; Two separate references to the same conflux share an identity.
   (let [pattern `("y"
                   ~(make-conflux-tree-object (make-tree-id 1) ["x"])
                   ~(make-conflux-tree-object (make-tree-id 1) []))
-        fixed-term (transform-pattern-toward-fixed-term pattern {})]
+        fixed-term (transform-pattern-toward-term pattern {})]
     (is (check (canonicalize (fixed-term-to-template fixed-term))
                (canonicalize pattern))))
   ;; A non-reference variable is replaced by its qualifier, or by the

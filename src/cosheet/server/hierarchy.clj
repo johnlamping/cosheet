@@ -8,7 +8,7 @@
             (cosheet.server
              [flavors :refer [entity->canonical-semantic semantic-elements
                               semantic-label-elements
-                              selector->fixed-term-with-negations]])))
+                              selector->term-with-negations]])))
 
 ;;; A hierarchy organizes a sequence of "leaves" into a hierarchy,
 ;;; based on a multiset of "properties" associated with each leaf.
@@ -283,7 +283,7 @@
    of nodes in the seq."
   [node]
   (let [logical-leaves (hierarchy-node-logical-leaves node)
-        leaf-queries (map #(selector->fixed-term-with-negations (:entity %))
+        leaf-queries (map #(selector->term-with-negations (:entity %))
                           logical-leaves)]
     (concat logical-leaves
             (filter (fn [descendant]

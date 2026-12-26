@@ -1123,6 +1123,25 @@
     (cond-> assembled
       needs-cleanup? convert-unneeded-conflux-tree-objects)))
 
+(defn replace-matching-contents
+  "Return a tree form of the entity with every content that satisfies
+  the predicate replaced. If the replacement is a function or a map, it
+  is applied to the original content; otherwise it is used as is."
+  [entity predicate replacement]
+  (let [replace (if (or (fn? replacement) (map? replacement))
+                  replacement
+                  (constantly replacement))]
+    (convert-unneeded-conflux-tree-objects
+     (first
+      (repetition-avoiding-threaded-traverse
+       entity
+       (fn [_ e _ caller-data]
+         [(cond-> e
+            (and (not (element? e)) (predicate e)) replace)
+          caller-data])
+       identity-post-fn
+       nil)))))
+
 (defn entity-complexity
   "Return the complexity of the entity, a measure of the total number
    of elements, sub-elements, etc, with sub-elements counting less.

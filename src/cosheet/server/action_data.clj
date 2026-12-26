@@ -18,7 +18,7 @@
              [render-utils :refer [sequential-template?]]
              [model-utils :refer [create-possible-selector-entities]]
              [flavors :refer [semantic-to-tree entity->canonical-semantic
-                              pattern->fixed-term-query]])))
+                              pattern->term-query]])))
 
 ;;; This file contains the basic action data getters, plus utilities for them.
 ;;; Files with unique needs for action data getters define their own.
@@ -189,7 +189,7 @@
     exemplar-id
     (let [template (-> (id->entity exemplar-id immutable-store)
                        semantic-to-tree
-                       pattern->fixed-term-query)
+                       pattern->term-query)
           subject (id->entity subject-id immutable-store)]
       (:item-id (best-match template (matching-elements template subject))))))
 

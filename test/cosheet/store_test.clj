@@ -739,7 +739,7 @@
 
 (deftest generic-primitive?-test
   (is (generic-primitive? nil))
-  (is (generic-primitive? ""))
+  (is (not (generic-primitive? "")))
   (is (generic-primitive? 'anything))
   (is (generic-primitive? 'nothing))
   (is (generic-primitive? :singular))

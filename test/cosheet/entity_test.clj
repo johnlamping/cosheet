@@ -567,7 +567,7 @@
   (let [name-label `(~(id->object (make-item-id "name") nil))]
     (is (not (uniquely-identified-object? [:object])))
     (is (not (uniquely-identified-object? [:object `(nil ~name-label)])))
-    (is (not (uniquely-identified-object? [:object `("" ~name-label)])))
+    (is (not (uniquely-identified-object? [:object `(~'nothing ~name-label)])))
     (is (not (uniquely-identified-object? [:object `(~'anything ~name-label)])))
     (is (uniquely-identified-object? [:object `("Joe" ~name-label)]))))
 

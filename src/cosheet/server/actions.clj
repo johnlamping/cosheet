@@ -24,9 +24,10 @@
                          directed-id->subject-value
                          update-directed-id-content-value]]
     [entity :refer [id->entity id->element make-tree-object
+                    make-tree-object-copying-id
                     make-tree-element reverse-id? store-item-id
                     flip-id-direction
-                    add-elements-to-entity
+                    add-elements-to-entity replace-matching-contents
                     all-elements forward-elements content content->elements
                     label->element label->elements
                     name-label object? element? name-element? label-element?
@@ -53,13 +54,14 @@
                          update-add-object-with-order remove-entity-by-id
                          reverse-transparency-direction
                          remove-stale-transparency
-                         update-flavors-for-becoming-named
+                         remove-stale-holder-transparency merge-element-lists
+                         replace-selector-by-named-object
                          add-item-tab tabs-cleanup
                          tab-query]]
     [flavors :refer [semantic-elements entity->canonical-semantic
-                     semantic-element? selector->fixed-term-query
-                     selector? ordered-semantic-to-tree
-                     object-semantic-to-tree]]
+                     semantic-element? selector->term-query
+                     selector? object-selector? ordered-semantic-to-tree
+                     object-semantic-to-tree semantic-to-tree]]
     [render-utils :refer [final-template]]
     [order-utils :refer [order-element-for-item ordered-entities]])))
 
@@ -82,10 +84,12 @@
   store-ids is created and sent to the client, the AJAX handler will
   tell the client to select it, and it will replace
   the :following-selection-by-ids in the store by
-  a :following-selection with the actual client id."
+  a :following-selection with the actual client id. Make no change if
+  store-ids is empty."
   [store client-id store-ids]
-  (assoc-in store [:ephemeral-data :following-selection-by-ids]
-            [client-id store-ids]))
+  (cond-> store
+    (seq store-ids) (assoc-in [:ephemeral-data :following-selection-by-ids]
+                              [client-id store-ids])))
 
 (defn- text->value
   "Return the value that text typed by the user stands for. A blank
@@ -224,6 +228,29 @@
       (when (not= (:item-id existing) renamed-object-id)
         (:item-id existing)))))
 
+(defn- selector-getting-identifying-name?
+  "Return whether given id is a selector object that would become
+  uniquely identified if it got the given name."
+  [store object-id name]
+  (and object-id
+       (object-selector? (id->entity object-id store))
+       (not (generic-primitive? name))))
+
+(defn- replace-renamed-selector
+  "Replace the selector object with the given id with a non-selector
+  whose tree form equals the selector-to-tree of the selector, except
+  for having an element matching the name element.
+  Return the new store, and the ids to select, which will be the one
+  matching the name element. If the replacement makes no sense or
+  would cause a problem, return the original store and nothing to
+  select."
+  [store selector-id name-element]
+  (if-let [[new-store name-id] (replace-selector-by-named-object
+                                store selector-id name-element)]
+    (let [store (abandon-problem-changes store new-store name-id)]
+      [store (when (identical? store new-store) [name-id])])
+    [store nil]))
+
 (defn- change-object-references-to-new-objects
   "For each subject, make a new object matching the template, marked as
   a selector when the subject is, and make it the subject's content.
@@ -239,9 +266,9 @@
           [store []] subject-ids))
 
 (defn- change-object-references-to-named-object
-  "Get or make an object with the name, satisfying the template, and
-  make it the content of each subject. Return the store and the object
-  id."
+  "Get or make an object with the name, satisfying the template, which
+  must include the name, and make it the content of each subject.
+  Return the store and the object id."
   [store subject-ids name template]
   (assert (not (generic-primitive? name)) name)
   (let [order-element (order-element-for-item
@@ -273,20 +300,29 @@
                          ;; An existing object reference.
                          (content (final-template template)))
         _ (assert (object? object-template))
-        name (clojure.string/trim to)
-        ;; The template will have a name. If it's generic, remove
-        ;; it, or we'll make an object with both that and the name
-        ;; the user set.
-        elements (remove #(and (seq (content->elements % name-label))
-                               (generic-primitive? (content %)))
-                         (all-elements object-template))
+        name (text->value to)
+        ;; If the template has an existing name element with a generic
+        ;; name, the name the user gives will replace the generic
+        ;; name. Otherwise, the user's name gets a new element.
+        named-template (make-tree-object-copying-id
+                        object-template
+                        (->> (-> object-template
+                                 ;; Replace generic contents with nil,
+                                 ;; so a name will match a generic.
+                                 (replace-matching-contents
+                                  #{'anything 'nothing} nil)
+                                 all-elements
+                                 (merge-element-lists
+                                  [`(~name (~name-label))]))
+                             (map #(replace-matching-contents
+                                    % nil? 'anything))))
         [new-store object-ids]
         (if (generic-primitive? name)
+          ;; Each subject gets a new object.
           (change-object-references-to-new-objects
-           store subject-ids
-           (make-tree-object (conj elements `(~name (~name-label)))))
+           store subject-ids named-template)
           (change-object-references-to-named-object
-           store subject-ids name (make-tree-object elements)))]
+           store subject-ids name named-template))]
     (when (seq object-ids)
       (add-following-selection-by-ids
        new-store client-id
@@ -357,7 +393,18 @@
              (not (equivalent-primitives? from to))
              (every? #(current-content-matches-from? store % from)
                      subject-ids))
-    (let [value (text->value to)]
+    (let [value (text->value to)
+          ;; If we are changing the name of a single object, find that
+          ;; object.
+          renamed-object-id
+          (let [subject-id (first subject-ids)]
+            (when (and (= (count subject-ids) 1)
+                       (not (reverse-id? subject-id)))
+              (let [target-id (id->target store subject-id)
+                    element (id->entity subject-id store)]
+                (when (and (object-id? target-id)
+                           (name-element? element))
+                  target-id))))]
       (cond
         ;; Blanking a non-selector that holds a label object means the
         ;; same thing as deleting it.
@@ -372,19 +419,25 @@
         (set-object-reference-content store arguments)
         (virtual-object-created? arguments)
         (set-content-in-new-object store subject-ids client-id value)
+        ;; A selector that gets an identifying name is replaced by a
+        ;; non-selector object with the name.
+        (selector-getting-identifying-name? store renamed-object-id value)
+        (let [_ (println "Replacing selector" renamed-object-id
+                         "by object named" value)
+              naming-element-id (first subject-ids)
+              ;; The replacement's name is the existing name element,
+              ;; with the new content.
+              name-element (make-tree-element
+                            value
+                            (all-elements (semantic-to-tree
+                                           (id->entity naming-element-id
+                                                       store))))
+              [store ids] (replace-renamed-selector
+                           store renamed-object-id name-element)]
+          (add-following-selection-by-ids store client-id ids))
         :else
-        (let [;; If we are changing the name of a single object, find
-              ;; any existing object that already has that name, to
-              ;; merge with afterwards.
-              renamed-object-id
-              (let [subject-id (first subject-ids)]
-                (when (and (= (count subject-ids) 1)
-                           (not (reverse-id? subject-id)))
-                  (let [target-id (id->target store subject-id)
-                        element (id->entity subject-id store)]
-                    (when (and (object-id? target-id)
-                               (name-element? element))
-                      target-id))))
+        (let [;; Find any existing object that already has the new name,
+              ;; to merge with afterwards.
               donor-id (when renamed-object-id
                          (object-to-merge-into-renamed
                           store renamed-object-id value))
@@ -399,15 +452,15 @@
               ;; Merge the renamed object with the object that already had
               ;; its new name, if the rename took effect.
               store (cond-> store
-                      (and donor-id (interned-object?
-                                     (id->entity renamed-object-id store)))
+                      (and donor-id
+                           (interned-object?
+                            (id->entity renamed-object-id store)))
                       (merge-objects renamed-object-id donor-id))
-              ;; If the rename made the object uniquely identified, it
-              ;; can no longer be a selector, and the links holding it
-              ;; can no longer be transparent.
+              ;; If the rename made the object uniquely identified, the
+              ;; links holding it can no longer be transparent.
               store (cond-> store
                       renamed-object-id
-                      (update-flavors-for-becoming-named renamed-object-id))]
+                      (remove-stale-holder-transparency renamed-object-id))]
           ;; We might have set the content on a virtual item.
           ;; This will make sure any newly created item is selected.
           (add-following-selection-by-ids store client-id subject-ids))))))
@@ -500,44 +553,68 @@
   add a name-label element to the subject, making it a name of that
   object. Does nothing to other subjects."
   [store {:keys [subject-ids session-state client-id]}]
-  (let [object-ids (filter object-id? subject-ids)
+  (let [;; the objects that will get name elements added
+        object-ids (filter object-id? subject-ids)
+        ;; the elements that will become name elements
         name-ids (filter (fn [id]
-                           (and (item-id? id)
-                                (link-id? id)
+                           (and (link-id? id)
                                 (object-id? (id->target store id))
                                 (let [element-content (id->source store id)]
                                   (or (string? element-content)
                                       (= element-content 'anything)))))
                          subject-ids)
+
+        ;; TODO: !!! The following doesn't work correctly when there are
+        ;; several different subjects turned into non-trivial names,
+        ;; which can happen in a batch-edit where there are multiple
+        ;; object matches leading to element matches all with the same
+        ;; non-name content.
+
         ;; If a single subject is being turned into a non-trivial name
         ;; of an object, find any existing object that already has that
         ;; name, to merge into afterwards.
         name-id (first name-ids)
         renamed-object-id (when (= (count name-ids) 1)
                             (id->target store name-id))
+        name (when renamed-object-id (id->source store name-id))
         donor-id (when renamed-object-id
                    (object-to-merge-into-renamed
-                    store renamed-object-id (id->source store name-id)))]
+                    store renamed-object-id name))]
     (when (or (seq object-ids) (seq name-ids))
-      (let [[store object-new-ids] (create-possible-selector-entities
+      (let [;; Add names to objects.
+            [store object-new-ids] (create-possible-selector-entities
                                     `(~'anything (~name-label))
                                     object-ids object-ids
                                     :before false store)
-            [store name-new-ids] (create-possible-selector-entities
-                                  `(~name-label) name-ids name-ids
-                                  :before false store)
-            ;; Merge the newly-named object with the object that already
-            ;; had that name, if the naming took effect.
-            store (cond-> store
-                    (and donor-id (interned-object?
-                                   (id->entity renamed-object-id store)))
-                    (merge-objects renamed-object-id donor-id))
-            ;; If the naming made the object uniquely identified, it
-            ;; can no longer be a selector, and the links holding it
-            ;; can no longer be transparent.
-            store (cond-> store
-                    renamed-object-id
-                    (update-flavors-for-becoming-named renamed-object-id))]
+            ;; Turn elements into names.
+            [store name-new-ids]
+            (if (selector-getting-identifying-name?
+                 store renamed-object-id name)
+              ;; A selector that gets an identifying name is replaced by
+              ;; a non-selector object with the name. The replacement's
+              ;; name is the subject element, made a name.
+              (replace-renamed-selector
+               store renamed-object-id
+               (add-elements-to-entity
+                (semantic-to-tree (id->entity name-id store))
+                [`(~name-label)]))
+              (let [[store name-new-ids] (create-possible-selector-entities
+                                          `(~name-label) name-ids name-ids
+                                          :before false store)
+                    ;; Merge the newly-named object with the object that
+                    ;; already had that name, if the naming took effect.
+                    store (cond-> store
+                            (and donor-id
+                                 (interned-object?
+                                  (id->entity renamed-object-id store)))
+                            (merge-objects renamed-object-id donor-id))
+                    ;; If the naming made the object uniquely identified,
+                    ;; the links holding it can no longer be transparent.
+                    store (cond-> store
+                            renamed-object-id
+                            (remove-stale-holder-transparency
+                             renamed-object-id))]
+                [store name-new-ids]))]
         (add-following-selection-by-ids
          store client-id (concat object-new-ids name-new-ids))))))
 
@@ -868,7 +945,7 @@
   return the ids of the elements that matches it."
   [id template-id store]
   (when id
-    (let [query (selector->fixed-term-query
+    (let [query (selector->term-query
                  (id->entity template-id store))]
       (map :item-id
        (matching-elements query (id->entity id store))))))

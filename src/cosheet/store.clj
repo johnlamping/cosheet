@@ -380,7 +380,7 @@
   it doesn't serve to identify an object."
   [value]
   ;; We have to use contains?, calling the set returns nil for nil.
-  (contains? #{nil "" 'anything 'nothing :singular} value))
+  (contains? #{nil 'anything 'nothing :singular} value))
 
 ;;; Note: This must be kept in synch with Entity/interned-object?
 (defn interned-object-id?

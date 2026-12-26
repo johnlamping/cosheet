@@ -17,7 +17,7 @@
                                          canonical-have-common-elaboration?]])
             (cosheet.server
              [flavors :refer [semantic-elements entity->canonical-semantic
-                              selector->fixed-term selector?]])))
+                              selector->simple-term selector?]])))
 
 ;;; The following records hold definitions for templates for virtual items.
 
@@ -172,10 +172,10 @@
 
 (defn selector->canonical-term
   "Return the canonical list version of the semantic parts of an entity,
-  with 'anything changed to nil."
+  with 'anything and 'nothing changed to nil."
   [entity]
   (assert (selector? entity) entity)
-  (canonicalize (selector->fixed-term entity)))
+  (canonicalize (selector->simple-term entity)))
 
 (defn competing-siblings
   "Given an element that is functioning as a query, return a seq of its

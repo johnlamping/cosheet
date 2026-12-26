@@ -45,8 +45,8 @@
                               semantic-to-tree ordered-semantic-to-tree
                               object-semantic-to-tree
                               entity->canonical-semantic
-                              transform-pattern-toward-fixed-term
-                              pattern->fixed-term-query
+                              transform-pattern-toward-term
+                              pattern->term-query
                               mark-template-as-selector
                               replace-non-selector-anythings-with-nothing
                               add-non-selector-to-fixed-term
@@ -142,42 +142,6 @@
          ;; We can't be sure of the order of elements.
          (as-set (all-presumed-interned-in-different-store named-joe-list store))))))
 
-(deftest modify-to-non-selector-test
-  ;; The selector objects are held by an element of a named object, so
-  ;; that removing their marks doesn't leave them as garbage. Being
-  ;; held by an element keeps the holding link out of their trees.
-  (let [[s0 holder-id] (add-object (new-element-store)
-                                   (make-tree-object
-                                    [`("Holder" (~name-label))]))
-        [s1 h-id] (add-element s0 holder-id "h")
-        modified (fn [marked]
-                   (let [[store link-id] (add-element s1 h-id (list marked))
-                         id (id->source store link-id)]
-                     (canonicalize
-                      (to-tree (id->entity id (modify-to-non-selector
-                                               store id))))))]
-    (let [unmarked (make-tree-object
-                    [`("x" (~o1 :order))
-                     `(~'anything (~o2 :order))
-                     `(~(make-tree-object [`(~'anything (~o3 :order))])
-                       (~o4 :order))])]
-      (is (check (modified (mark-template-as-selector unmarked))
-                 (canonicalize (replace-non-selector-anythings-with-nothing
-                                unmarked)))))
-    ;; A reversed 'anything element also gets 'nothing as its content.
-    (let [unmarked (make-tree-object
-                    [`("x" (~o1 :order))
-                     `((:reverse ~'anything) (~o2 :order))])]
-      (is (check (modified (mark-template-as-selector unmarked))
-                 (canonicalize (replace-non-selector-anythings-with-nothing
-                                unmarked)))))
-    ;; A query mark on the root is removed too.
-    (let [unmarked (make-tree-object [`("x" (~o1 :order))])
-          marked (mark-template-as-selector unmarked)]
-      (is (check (modified (make-tree-object
-                            (conj (vec (all-elements marked)) query-mark)))
-                 (canonicalize unmarked))))))
-
 (deftest remove-stale-transparency-test
   (let [s0 (add-universal-objects (new-element-store))
         [s1 object-id] (add-object s0 (make-tree-object ["x"]))
@@ -229,47 +193,50 @@
       (is (not (transparent?
                 (id->entity (make-reverse-item-id link3-id) s6)))))))
 
-(deftest modify-to-non-selector-cycle-test
-  ;; The store forbids links that would create a loop among non-interned
-  ;; objects, but we can build one by linking two interned (named)
-  ;; objects and then removing their names. That leaves a cycle: a to b
-  ;; via ab, and b to a via ba. Only the links are marked as selectors, so
-  ;; the traversal stops at the unmarked objects rather than looping.
-  (let [[s1 a-id] (add-object
-                   (new-element-store)
-                   (make-tree-object [`("A" (~name-label) (~o1 :order))]))
-        [s2 b-id] (add-object
-                   s1 (make-tree-object [`("B" (~name-label) (~o2 :order))]))
-        [s3 ab-id] (add-link s2 a-id b-id)
-        [s4 ba-id] (add-link s3 b-id a-id)
-        [s5 _] (add-element s4 ab-id forward-selector-mark)
-        [s6 _] (add-element s5 ba-id forward-selector-mark)
-        name-id (fn [s id nm]
-                  (->> (id->object id s)
-                       all-elements
-                       (filter #(= (content %) nm))
-                       first
-                       :item-id))
-        ;; Removing the names un-interns a and b, closing the cycle. The
-        ;; links are removed directly, since removing the names as
-        ;; entities would collect the whole unsupported cycle.
-        remove-link-tree (fn remove-link-tree [s id]
-                           (remove-link (reduce remove-link-tree
-                                                s (target->ids s id))
-                                        id))
-        store (-> s6
-                  (remove-link-tree (name-id s6 a-id "A"))
-                  (remove-link-tree (name-id s6 b-id "B")))]
-    ;; The links could only be built because a and b were interned; now
-    ;; they are not.
-    (is (interned-object? (id->object a-id s6)))
-    (is (not (interned-object? (id->object a-id store))))
-    (is (not (interned-object? (id->object b-id store))))
-    ;; The traversal terminates. ab is unmarked, and ba, reachable only
-    ;; through the unmarked b, keeps its mark.
-    (let [from-ab (modify-to-non-selector store ab-id)]
-      (is (not (forward-selector? (id->entity ab-id from-ab))))
-      (is (forward-selector? (id->entity ba-id from-ab))))))
+(deftest replace-selector-by-named-object-test
+  (let [selector-list (mark-template-as-selector
+                       (make-tree-object
+                        [`(~'anything (~name-label) (~o1 :order))
+                         `("female" (~o2 :order))
+                         `(~'anything (~o3 :order))
+                         `(~o4 :order)]))
+        [s1 holder-id] (add-element store joe-id (list selector-list))
+        selector-id (id->source s1 holder-id)
+        name-element `("Fred" (~name-label))
+        [new-store name-id] (replace-selector-by-named-object
+                             s1 selector-id name-element)
+        new-id (id->source new-store holder-id)
+        new-object (id->object new-id new-store)]
+    ;; The selector is gone, and its holder holds a non-selector object
+    ;; whose semantics are the selector's, with the generic name
+    ;; replaced by the name element and 'anything by 'nothing.
+    (is (not (id-known-object? new-store selector-id)))
+    (is (not (selector? new-object)))
+    (is (check (map semantic-to-tree (semantic-elements new-object))
+               (as-set [`("Fred" (~(in-different-store name-label new-store)))
+                        '(nothing)
+                        '("female")])))
+    ;; The returned id is that of the new object's name element.
+    (is (= name-id (:item-id (label->element new-object name-label))))
+    ;; A selector that is the root of a query is left alone.
+    (is (nil? (replace-selector-by-named-object
+               (first (add-element s1 selector-id query-mark))
+               selector-id name-element)))
+    ;; If an object with the name already exists, the holder is pointed
+    ;; at it, and it gets the selector's semantics.
+    (let [[s2 fred-id] (add-object
+                        s1 (make-tree-object
+                            [`("Fred" (~name-label) (~o5 :order))]))
+          [new-store name-id] (replace-selector-by-named-object
+                               s2 selector-id name-element)
+          fred (id->object fred-id new-store)]
+      (is (= (id->source new-store holder-id) fred-id))
+      (is (check (map semantic-to-tree (semantic-elements fred))
+                 (as-set [`("Fred" (~(in-different-store name-label
+                                                        new-store)))
+                          '(nothing)
+                          '("female")])))
+      (is (= name-id (:item-id (label->element fred name-label)))))))
 
 (deftest changes-to-merge-elements-test
   (is (check (changes-to-merge-elements [2 3 4] [1 2 3])
@@ -287,6 +254,23 @@
              [[] []]))
   (is (check (changes-to-merge-elements ['(1 2)] [1 '(1 2 3)])
              [(as-set [1 '(1 2 3)]) ['(1 2)]])))
+
+(deftest merge-element-lists-test
+  ;; The first elements are kept, in order, minus those to remove, and
+  ;; the elements to add follow them.
+  (is (check (merge-element-lists [2 3 4] [1 2 3])
+             [2 3 4 1]))
+  (is (check (merge-element-lists ['(2 1 3) 3] [2 '(nil 1) '(3 4)])
+             (as-set ['(2 1 3) '(3 4) 2])))
+  (is (check (merge-element-lists ['(1 2)] [1 '(1 2 3)])
+             (as-set [1 '(1 2 3)])))
+  ;; Only one copy of a repeated element is removed.
+  (is (check (merge-element-lists [1 1] ['(1 2)])
+             [1 '(1 2)]))
+  (is (check (merge-element-lists [] [1])
+             [1]))
+  (is (check (merge-element-lists [1] [])
+             [1])))
 
 (defn object-canonical-elements
   "The canonical semantic form of each of the object's elements."
@@ -406,38 +390,40 @@
       ;; First, make a new object.
       [[s1 id1 order1] (get-or-make-ordered-object-by-name
                         store
-                        "Tina" (make-tree-object [1 2])
+                        "Tina" (make-tree-object [`("Tina" (~name-label)) 1 2])
                         unused-orderable :before false)
        ;; Ask for it again.
        [s2 id2 order2] (get-or-make-ordered-object-by-name
                         s1
-                        "Tina" (make-tree-object [1 2])
+                        "Tina" (make-tree-object [`("Tina" (~name-label)) 1 2])
                         order1 :before false)
        ;; Ask for it again, with fewer required elements.
        [s3 id3 order3] (get-or-make-ordered-object-by-name
                         s2
-                        "Tina" (make-tree-object [1])
+                        "Tina" (make-tree-object [`("Tina" (~name-label)) 1])
                         order2 :before false)
        ;; Ask for it, with no additional required elements.
        [s4 id4 order4] (get-or-make-ordered-object-by-name
                         s3
-                        "Tina" (make-tree-object [])
+                        "Tina" (make-tree-object [`("Tina" (~name-label))])
                         order3 :before false)
        ;; Ask for it, with different required elements.
        [s5 id5 order5] (get-or-make-ordered-object-by-name
                         s4
-                        "Tina" (make-tree-object [2 '(3 4)])
+                        "Tina" (make-tree-object [`("Tina" (~name-label))
+                                                  2 '(3 4)])
                         order4 :before false)
        ;; Ask for it, with elements that have some commonality with
        ;; existing ones.
        [s6 id6 order6] (get-or-make-ordered-object-by-name
                         s5
-                        "Tina" (make-tree-object ['(1 2) 3])
+                        "Tina" (make-tree-object [`("Tina" (~name-label))
+                                                  '(1 2) 3])
                         order5 :before false)
        ;; Ask for an object with a different name than existing ones.
        [s7 id7 order7] (get-or-make-ordered-object-by-name
                         s6
-                        "Tony" (make-tree-object [])
+                        "Tony" (make-tree-object [`("Tony" (~name-label))])
                         order6 :before false)
        ;; Ask for Tina, passing the already-interned Tina object as the
        ;; fixed term.
@@ -494,17 +480,20 @@
     ;; seen-key.
     (let [[_ id _ seen]
           (get-or-make-ordered-object-by-name-without-revisiting
-           s7 "Tina" (id->object id1 s7) order7 :before false {} :k)]
+           s7 "Tina" (id->object id1 s7) order7
+           :before false {} :k)]
       (is (= id id1))
       (is (= (:k seen) id1)))
     ;; A name that doesn't match the interned object's name is an error.
     (is (thrown? java.lang.AssertionError
                  (get-or-make-ordered-object-by-name
-                  s7 "Nobody" (id->object id1 s7) order7 :before false))))
+                  s7 "Nobody" (id->object id1 s7) order7
+                  :before false))))
   ;; A generic name is an error.
   (is (thrown? java.lang.AssertionError
                (get-or-make-ordered-object-by-name
-                store "" (make-tree-object [1]) unused-orderable
+                store 'nothing (make-tree-object [`(~'nothing (~name-label)) 1])
+                unused-orderable
                 :before false))))
 
 (deftest update-add-element-with-order-and-ephemeral-test
@@ -848,7 +837,7 @@
         tab (first tabs)
         rows (matching-items
               (add-non-selector-to-fixed-term
-               (pattern->fixed-term-query
+               (pattern->term-query
                 (make-tree-object [`(~(object-type-object "hi"))])))
               s)
         table (tab-topic tab)
@@ -914,7 +903,7 @@
         tab (last tabs)
         rows (matching-items
               (add-non-selector-to-fixed-term
-               (pattern->fixed-term-query
+               (pattern->term-query
                 (make-tree-object [`(~(object-type-object "there"))])))
               s1)
         table (tab-topic tab)

@@ -22,7 +22,7 @@
                     content all-elements forward-elements entity-direction
                     reverse? reverse-id? store-item-id DirectedItemId
                     make-reverse-item-id named-object? label-object?
-                    containing-elements
+                    containing-elements replace-matching-contents
                     link-type object-type name-label
                     content->elements label->elements label->element
                     label->content
@@ -54,9 +54,9 @@
                          order-element-for-item furthest-item]]
     [flavors :refer [semantic-element? orderable-entity? semantic-elements
                      internal-semantic-to-tree semantic-to-tree
-                     selector? object-selector? object-selector-mark
+                     selector? object-selector? reverse-selector?
+                     object-selector-mark
                      forward-selector-mark query-mark root-mark
-                     selector-marking-elements
                      transparent? transparency-allowed-to?
                      transparent-mark-for transparent-mark-elements
                      transparent-mark-elements-in-either-direction
@@ -64,9 +64,9 @@
                      mark-template-as-selector
                      make-object-holders-transparent
                      replace-non-selector-anythings-with-nothing
-                     selector-sub-entities
                      selector-object-semantic-to-tree
                      fixed-term-to-template
+                     selector->simple-term
                      make-non-semantic-tree-object]])))
 
 ;;; Utilities that know about how information is encoded in terms of the store.
@@ -383,31 +383,6 @@
             (map (fn [element] (store-item-id (:item-id element)))
                  (semantic-elements item)))))
 
-(defn- replace-anything-content-with-nothing
-  "Return the store with the content of the element replaced by
-  'nothing."
-  [store element]
-  (update-directed-id-content-value store (:item-id element) 'nothing))
-
-(defn modify-to-non-selector
-  "Update the store so that the entity with the given id is no longer a
-  selector: remove its selector and query markings and replace its
-  'anything contents with 'nothing."
-  [store id]
-  (let [sub-entities (selector-sub-entities (id->entity id store))]
-    (reduce (fn [store entity]
-              (cond-> store
-                (and (element? entity) (= (content entity) 'anything))
-                (replace-anything-content-with-nothing entity)))
-            (remove-entities-by-ids
-             store
-             (mapcat (fn [entity]
-                       (map entity-key
-                            (concat (selector-marking-elements entity)
-                                    (content->elements entity :query))))
-                     sub-entities))
-            sub-entities)))
-
 (defn ensure-transparent
   "Return the store with the link with the given directed id transparent
   in its direction, if it isn't already."
@@ -469,18 +444,62 @@
                     (map make-reverse-item-id
                          (target->ids store object-id))))))
 
-(defn update-flavors-for-becoming-named
-  "Return the store with the flavors of the object with the given id and
-  of its containers updated for its having been given a name: if the
-  name makes it uniquely identified, it is no longer a selector, and
-  the links holding it are no longer transparent."
-  [store renamed-object-id]
-  (let [object (id->entity renamed-object-id store)]
-    (-> store
-        (cond-> (and (object-selector? object)
-                     (uniquely-identified-object? object))
-          (modify-to-non-selector renamed-object-id))
-        (remove-stale-holder-transparency renamed-object-id))))
+(declare get-or-make-ordered-object-by-name merge-element-lists)
+
+(defn replace-selector-by-named-object
+  "Return the store with the selector object with the given id replaced
+  by a non-selector object with a tree form equal to the
+  selector-to-tree of the selector, except for having an element
+  matching the name element. In addition, the new object should have
+  the selectors 'anythings replaced by 'nothing and its object contents
+  transparent, so that opening it looks much like the selector did.
+  Every link that held the old object holds the new one, and the old
+  object is removed. Return the updated store and the id holding the
+  name element. Return nil, doing nothing, if the selector is the root
+  of a query, since a name there makes no sense."
+  [store selector-id name-element]
+  (let [selector (id->entity selector-id store)]
+    (when (empty? (content->elements selector :query))
+      (let [name (content name-element)
+            name-element (replace-non-selector-anythings-with-nothing
+                          name-element)
+            reverse-selector-id? (fn [link-id]
+                                   (reverse-selector?
+                                    (id->entity (make-reverse-item-id link-id)
+                                                store)))
+            ;; Links from the selector object hold it, except its own
+            ;; reverse selector elements, which are part of the
+            ;; template. Links to it are its elements (some
+            ;; non-semantic) except reverse selector elements of other
+            ;; entities, which hold it.
+            source-holder-ids (remove reverse-selector-id?
+                                      (source->ids store selector-id))
+            target-holder-ids (filter reverse-selector-id?
+                                      (target->ids store selector-id))
+            order-element (order-element-for-item selector store)
+            template (-> (selector->simple-term selector)
+                         make-object-holders-transparent)
+            ;; The merge is done with nil for the generic contents, so
+            ;; that a generic name is a wildcard.
+            template (-> (make-tree-object-copying-id
+                          template
+                          (merge-element-lists (all-elements template)
+                                               [name-element]))
+                         (replace-matching-contents nil? 'nothing))
+            [store new-id remainder] (get-or-make-ordered-object-by-name
+                                      store name template
+                                      (content order-element) :after false)
+            store (update-source store (:item-id order-element) remainder)
+            store (reduce (fn [store link-id]
+                            (update-source store link-id new-id))
+                          store source-holder-ids)
+            store (reduce (fn [store link-id]
+                            (update-target store link-id new-id))
+                          store target-holder-ids)
+            new-name (first (filter #(extended-by? name-element %)
+                                    (label->elements (id->entity new-id store)
+                                                     name-label)))]
+        [(remove-entity-by-id store selector-id) (entity-key new-name)]))))
 
 ;;; Adding new elements and objects, noting the orders in their
 ;;; templates.
@@ -571,6 +590,24 @@
                  (conj donor-elements-to-add chosen)
                  (cond-> recipient-elements-to-remove
                    extended (conj extended))))))))
+
+(defn merge-element-lists
+  "Given two lists of elements, return a subset of their union with as
+  few elements as possible such that an entity with those elements
+  would satisfy:
+     * All positive queries that an entity with the first elements would
+       satisfiy.
+     * All positive queries that an entity with the second elements
+       would satisfy.
+     * No positive queries that aren't satisfied by an entity
+       with the union of all the elements."
+  [first-elements second-elements]
+  (let [[second-to-add first-to-remove] (changes-to-merge-elements
+                                         first-elements second-elements)]
+    (concat (reduce (fn [elements element]
+                      (second (extract-first #(= % element) elements)))
+                    first-elements first-to-remove)
+            second-to-add)))
 
 (defn merge-objects
   "Given a store and the ids of two interned objects, modify the
@@ -738,7 +775,8 @@
     ;; The fixed term is an interned object. Make sure it is the
     ;; object we are looking for, and return it
     (do (assert (equivalent-primitives?
-                 name (content (label->element fixed-term name-label))))
+                 name
+                 (content (label->element fixed-term name-label))))
         (let [object-id (entity-key fixed-term)]
           [store object-id order
            (cond-> seen seen-key (assoc seen-key object-id))]))
@@ -750,8 +788,7 @@
             [store (entity-key object) order
              (cond-> seen seen-key (assoc seen-key (entity-key object)))]
             (update-add-object-with-given-elements-and-order-without-revisiting
-             store `((~name (~name-label))) order position use-bigger seen
-             seen-key))
+             store [] order position use-bigger seen seen-key))
           ;; Now make it satisfy the fixed term.
           [templates-to-add elements-to-remove]
           (if (presumed-interned-object? fixed-term)
@@ -855,17 +892,20 @@
     [store id remainder]))
 
 (defn get-or-make-ordered-object-by-name
-  "Find or make an object with the given name, and satisfying the
-  fixed-term.  If an object is found, add elements to it if necessary
-  to make it satisfy the fixed term, and remove elements that were
-  rendered redundant because we added a more specific element. A newly
-  created object gets the bigger piece of the order split if
-  use-bigger is true, otherwise the smaller piece. The name must not
-  be generic, since a generic name can't identify an object. Return
-  the new store, the id of the matching object, and the unused part of
-  the order."
+  "Find or make an object with the name, and satisfying the fixed-term,
+  which must have a name element with the name. If an object is
+  found, add elements to it if necessary to make it satisfy the fixed
+  term, and remove elements that were rendered redundant because we
+  added a more specific element. A newly created object gets
+  the bigger piece of the order split if use-bigger is true,
+  otherwise the smaller piece. The name must not be generic,
+  since a generic name can't identify an object. Return the new store,
+  the id of the matching object, and the unused part of the order."
   [store name fixed-term order position use-bigger]
   (assert (not (generic-primitive? name)) name)
+  (assert (some #(equivalent-primitives? name (content %))
+                (label->elements fixed-term name-label))
+          fixed-term)
   (let [[store id order _]
         (get-or-make-ordered-object-by-name-without-revisiting
          store name fixed-term order position use-bigger {} nil)]
@@ -1182,6 +1222,17 @@
               (= (content (first semantic)) 'anything)
               (empty? (semantic-elements (first semantic))))))))
 
+(defn row-condition-problem
+  "Return something truthy if the given immutable entity is a table row
+   condition with a problem."
+  [entity]
+  ;; A row condition is a problem if it is uniquely identified, since
+  ;; then it would pick out one object, rather than describe rows.
+  (and (object? entity)
+       (uniquely-identified-object? entity)
+       (some #(seq (content->elements % :row-condition))
+             (containing-elements entity))))
+
 (defn abandon-problem-changes
   "Given an old store, a new store, both immutable, and an id where
    changes were made, return the new store if the changes don't have any
@@ -1192,7 +1243,8 @@
            ;; forward orientation of the underlying link.
            (let [revised-entity (id->entity (store-item-id id) new-store)]
              (or (column-header-problem revised-entity)
-                 (column-header-problem (target-entity revised-entity)))))
+                 (column-header-problem (target-entity revised-entity))
+                 (row-condition-problem (target-entity revised-entity)))))
     old-store
     new-store))
 

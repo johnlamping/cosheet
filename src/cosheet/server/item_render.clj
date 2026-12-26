@@ -633,7 +633,8 @@
       (and must-show-label elements-dom)
       (wrap-with-labels-DOM
        (virtual-label-DOM-component
-        (transform-specification-for-labels specification label-type))
+        (assoc (transform-specification-for-labels specification label-type)
+               :relative-id :must-shown-virtual-label))
        label-type
        elements-dom orientation)
 

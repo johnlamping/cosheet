@@ -408,7 +408,7 @@
           [:component {:template object-type-virtual-label-template
                        :virtual-object-reference-template object-type-label-object-template
                        :width 0.8
-                       :relative-id :virtual-label
+                       :relative-id :must-shown-virtual-label
                        :class "object-type"
                        :virtual true
                        :render-dom (virt-DOM)

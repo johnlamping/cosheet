@@ -314,7 +314,7 @@
           [:component {:template virtual-label-template
                        :virtual-object-reference-template label-object-template
                        :position :after
-                       :relative-id :virtual-label
+                       :relative-id :must-shown-virtual-label
                        :width 0.75
                        :class "link-type"
                        :virtual true

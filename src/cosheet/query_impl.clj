@@ -8,6 +8,8 @@
                                       entity-direction
                                       content all-elements forward-elements
                                       make-tree-element make-tree-object
+                                      conflux-tree-object?
+                                      conflux-tree-object-id
                                       label->elements
                                       to-tree
                                       label-element?]]
@@ -223,6 +225,23 @@
         ;; satisfing the fixed-term.
         (label->elements entity labels)))))
 
+(defn elements-extended-by?
+  "Return whether the elements of the entity extend the elements of
+  the fixed-term."
+  [fixed-term entity]
+  (or (empty? (all-elements fixed-term))
+      (let [[positive negative] (separate-negations
+                                 (all-elements fixed-term))
+            positive-satisfying
+            (seq (map #(elements-satisfying % entity) positive))
+            negative-satisfying
+            (map #(elements-satisfying % entity) negative)]
+        (and (or (empty? positive)
+                 (not (empty? (disjoint-combinations
+                               positive-satisfying))))
+             (not-any? #(not (empty? %))
+                       negative-satisfying)))))
+
 (defn extended-by? [fixed-term entity]
   (or (nil? fixed-term)
       (cond
@@ -238,27 +257,22 @@
         ;; because we might be searching for the stored form.)
         (presumed-interned-object? fixed-term)
         (= (entity-key fixed-term) (entity-key entity))
-        ;; In the general case, the parts have to match.
+        ;; An object matches an object with matching elements. A
+        ;; conflux tree object is allowed in the fixed-term, but
+        ;; will only match a conflux tree object with the same id.
+        (object? fixed-term)
+        (and (object? entity)
+             (or (not (conflux-tree-object? fixed-term))
+                 (and (conflux-tree-object? entity)
+                      (= (conflux-tree-object-id fixed-term)
+                         (conflux-tree-object-id entity))))
+             (elements-extended-by? fixed-term entity))
+        ;; An element matches a non-object whose parts match.
         true
-        (and (= (object? fixed-term) (object? entity))
-             (or (object? fixed-term)
-                 (and (extended-by? (content fixed-term) (content entity))
-                      (= (reverse? fixed-term) (reverse? entity))))
-             (or (empty? (all-elements fixed-term))
-                 (let [[positive negative] (separate-negations
-                                            (all-elements fixed-term))]
-		   ;; Our disjoint-combinations doesn't work right
-		   ;; if the entity has repeated elements.
-		   (assert (distinct? (all-elements entity)))
-                   (let [positive-satisfying
-                         (seq (map #(elements-satisfying % entity) positive))
-                         negative-satisfying
-                         (map #(elements-satisfying % entity) negative)]
-                     (and (or (empty? positive)
-                              (not (empty? (disjoint-combinations
-                                            positive-satisfying))))
-                          (not-any? #(not (empty? %))
-                                    negative-satisfying)))))))))
+        (and (not (object? entity))
+             (extended-by? (content fixed-term) (content entity))
+             (= (reverse? fixed-term) (reverse? entity))
+             (elements-extended-by? fixed-term entity)))))
 
 (defmethod extended-by-m? true [fixed-term entity]
   (extended-by? fixed-term entity))
@@ -288,7 +302,8 @@
               [as-list contextualized-exact]
               (let [{dropped-elements true
                      kept-elements false}
-                    (group-by is-fixed-term-special-form? (all-elements as-list))
+                    (group-by is-fixed-term-special-form?
+                              (all-elements as-list))
                     [converted-kept-elements converted-kept-exact]
                     (unzip (map #(closest-template % env)
                                 kept-elements))

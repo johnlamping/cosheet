@@ -18,7 +18,7 @@
 
 ;;; The simplest query is just an entity that constitutes a pattern that is to
 ;;; be matched against a subject. There are four levels of elaboration
-;;; that incorporate more kinds of objects into the patterns to yield more
+;;; that incorporate more kinds of entities into the patterns to yield more
 ;;; involved queries.
 ;;;  simple-term  May have nil as the content of an element, indicating
 ;;;               anything.
@@ -26,7 +26,8 @@
 ;;;               anything.  And may have negated elements, which
 ;;;               match if the subject does not have an element that
 ;;;               matches them.
-;;;         term  May also have variables. All occurrences of a variable
+;;;         term  May also have variables. May not have conflux tree
+;;;               objects. All occurrences of a variable
 ;;;               with the same name have to match the same value.
 ;;;        query  May also have quantifiers and conjunctions.
 
@@ -311,7 +312,9 @@
   (fn [fixed-term subject] true))
 
 (defn extended-by?
-  "Return true if the fixed-term is extended by the subject entity"
+  "Return true if the fixed-term is extended by the subject entity. If
+  the fixed term has conflux tree objects, they will only match a
+  conflux tree object, and only one with the same id."
   [fixed-term subject]
   (assert (tree-entity? fixed-term))
   (extended-by-m? fixed-term subject))

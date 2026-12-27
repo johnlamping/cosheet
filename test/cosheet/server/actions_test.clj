@@ -61,7 +61,7 @@
                               semantic-to-tree object-semantic-to-tree
                               pattern->term-query
                               object-selector? forward-selector?
-                              forward-selector-mark query-mark
+                              forward-selector-mark query-mark root-mark
                               transparent? forward-transparent-mark
                               mark-template-as-selector
                               replace-non-selector-anythings-with-nothing]]
@@ -99,6 +99,7 @@
 (def table-list (add-order-elements
                  `(:x
                    ~forward-selector-mark
+                   ~root-mark
                    (~(mark-template-as-selector
                       (make-tree-object row-condition-elements))
                     :row-condition)

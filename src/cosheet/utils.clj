@@ -126,32 +126,34 @@
 ;;; Disjoint sequences
 
 (defn conj-disjoint-combinations
-  "Given a sequence of tuples of elements, and a sequence of elements,
-  Return a sequence of all ways of appending one of the elements to
-  one of the tuples that doesn't have that element."
+  "Given a seq of tuples of elements, and a seq of elements,
+  return a seq of all ways of appending one of the elements to one of
+  the tuples such that the resulting tuple has no more copies of that
+  element than the seq of elements does."
   [combinations elements]
-  (mapcat (fn [combination]
-            (keep (fn [element] (when (not (some (partial = element)
-                                                 combination))
-                                  (conj combination element)))
-                  elements))
-          combinations))
+  (let [element-multiplicities (frequencies elements)]
+    (mapcat (fn [combination]
+              (let [used (frequencies combination)]
+                (keep (fn [[element multiplicity]]
+                        (when (< (get used element 0) multiplicity)
+                          (conj combination element)))
+                      element-multiplicities)))
+            combinations)))
 
 (defn disjoint-combinations
   "Given a sequence of sequences of elements,
-   return all disjoint combinations of one element from each sequence.
-   If a sequence has a repeated element, a matching element from an
-   earlier sequence will take out both; it's generally best to avoid
-   repetitions in sequences."
+  return all disjoint combinations of one element from each sequence,
+  treating each sequence as a multiset. That is, an element may be
+  chosen from a sequence only if the total number of times the element
+  would be chosen up to and including its point is no more than than
+  its multiplicity in its sequence."
   [sequences]
   (cond (empty? sequences)
         [[]]
         (some empty? sequences)
         []
         true
-        (reduce conj-disjoint-combinations
-                (map vector (first sequences))
-                (rest sequences))))
+        (reduce conj-disjoint-combinations [[]] sequences)))
 
 ;;; Utilities for making maps, while cleaning up empty values.
 

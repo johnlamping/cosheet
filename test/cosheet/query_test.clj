@@ -14,6 +14,7 @@
                                       mutable-entity?
                                       primitive? entity-key
                                       make-tree-object make-tree-element
+                                      make-conflux-tree-object make-tree-id
                                       add-elements-to-entity
                                       link-type name-label]]
                       entity-impl
@@ -119,6 +120,18 @@
                       (make-tree-object '(1 2 3))))
     (is (extended-by? (make-tree-object '(1 2))
                       (make-tree-object '(1 2))))
+    (is (extended-by? (make-conflux-tree-object (make-tree-id 1) '(1 2))
+                      (make-conflux-tree-object (make-tree-id 1) '(1 2 3))))
+    (is (not (extended-by?
+              (make-conflux-tree-object (make-tree-id 1) '(1 2 3))
+              (make-conflux-tree-object (make-tree-id 1) '(1 2)))))
+    (is (not (extended-by?
+              (make-conflux-tree-object (make-tree-id 1) '(1 2))
+              (make-conflux-tree-object (make-tree-id 2) '(1 2)))))
+    (is (not (extended-by? (make-conflux-tree-object (make-tree-id 1) '(1 2))
+                           (make-tree-object '(1 2)))))
+    (is (extended-by? (make-tree-object '(1 2))
+                      (make-conflux-tree-object (make-tree-id 1) '(1 2))))
     (is (extended-by? (make-tree-object
                        [`(1 (~(id->object (make-item-id "name") nil)))])
                       (make-tree-object

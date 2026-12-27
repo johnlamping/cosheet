@@ -66,7 +66,12 @@
                       [3 2] [3 4]])))
   (is (check (disjoint-combinations [[1 2] [1 3] [1 4]])
              (as-set [[1 3 4] [2 1 4] [2 3 1]
-                      [2 3 4]]))))
+                      [2 3 4]])))
+  ;; An element may be chosen as many times as its multiplicity.
+  (is (check (disjoint-combinations [[1 1 2] [1 1] [1 1 3]])
+             (as-set [[1 1 3] [2 1 1] [2 1 3]])))
+  (is (check (disjoint-combinations [[1 1] [1 1] [1 1]])
+             [])))
 
 (deftest union-seqs-test
   (is (= (union-seqs [] [1 3]) [1 3]))

@@ -55,7 +55,7 @@
     [flavors :refer [semantic-element? orderable-entity? semantic-elements
                      internal-semantic-to-tree semantic-to-tree
                      selector? object-selector? reverse-selector?
-                     object-selector-mark
+                     forward-selector? object-selector-mark
                      forward-selector-mark query-mark root-mark
                      transparent? transparency-allowed-to?
                      transparent-mark-for transparent-mark-elements
@@ -152,7 +152,7 @@
 ;;; For other objects, the roots are:
 ;;;   * objects marked :root
 ;;;   * objects with an object type that are not held transparently
-;;;   * named objects that are not label objects
+;;;   * uniquely identified objects that are not label objects
 ;;;   * label objects with semantic elements beyond a single name and
 ;;;     universal objects
 
@@ -195,7 +195,7 @@
           (not (minimal-named-object? store object-id))
           :else
           (or (seq (content->elements object :root))
-              (named-object? object)
+              (uniquely-identified-object? object)
               (and (has-object-type-label? store object-id)
                    (not (held-transparently? store object-id)))))))
 
@@ -371,6 +371,15 @@
   (assert (item-id? id))
   (remove-entities-by-ids store [id]))
 
+(defn remove-unsupported-objects
+  "Remove each of the objects with the given ids that has no support.
+  And remove everything that depends on them."
+  [store ids]
+  (:store (resolve-to-check {:store store
+                             :to-check (set ids)
+                             :known-dead #{}
+                             :alive-objects #{}})))
+
 ;;; TODO: !!! This is currently only used by the obsolete batch-edit
 ;;; code, and in some unit tests. Try to get rid of it once batch-edit
 ;;; is rewritten.
@@ -500,6 +509,95 @@
                                     (label->elements (id->entity new-id store)
                                                      name-label)))]
         [(remove-entity-by-id store selector-id) (entity-key new-name)]))))
+
+(declare update-add-object-adjacent-to abandon-problem-changes)
+
+(defn- object-selector-holder-ids
+  "Return the directed ids of the selector elements whose content is
+  the object with the given id."
+  [store object-id]
+  (concat (filter #(forward-selector? (id->entity % store))
+                  (source->ids store object-id))
+          (filter #(reverse-selector? (id->entity % store))
+                  (map make-reverse-item-id (target->ids store object-id)))))
+
+(defn- selector-root-id
+  "Return the id of the query root above the entity with the given id,
+  found by following elements to their subjects, and objects to the
+  selector elements holding them. The root is the first entity found
+  that has a :query element. Return nil if there is none."
+  ([store id]
+   (selector-root-id store id #{}))
+  ([store id visited]
+   (when (and (item-id? id) (not (visited id)))
+     (let [entity (id->entity id store)
+           visited (conj visited id)]
+       (cond (seq (content->elements entity :query))
+             id
+             (link-id? id)
+             (selector-root-id
+              store
+              (if (forward-selector? entity)
+                (id->target store id)
+                ;; It's a selector, so it must be a reverse selector.
+                (id->source store id))
+              visited)
+             :else
+             (some #(selector-root-id store (store-item-id %) visited)
+                   (object-selector-holder-ids store id)))))))
+
+(defn- approximating-selector-template
+  "Return a selector template approximating the object with the given
+  id. Each of its semantic elements whose content is a primitive, a
+  label object or an object type, or that is transparent, becomes a
+  selector element, recursively, with 'nothing becoming 'anything."
+  [store object-id]
+  (-> (internal-semantic-to-tree
+       (id->entity object-id store)
+       (fn [entity]
+         (filter (fn [element]
+                   (let [element-content (content element)]
+                     (or (primitive? element-content)
+                         (label-object? element-content)
+                         (transparent? element))))
+                 (semantic-elements entity))))
+      (replace-matching-contents #{'nothing} 'anything)
+      mark-template-as-selector))
+
+(defn replace-unidentified-object-in-selectors
+  "If the object with the given id is a non-selector that is not
+  uniquely identified, but is the content of selector elements, those
+  elements must hold a selector object instead. Return the store with
+  the content of each of them replaced by a selector object
+  approximating the object, with one new object per query root among
+  the elements, so that different queries don't share, and with the
+  original object removed if nothing supports it any more. If a
+  replacement would cause a problem, return the store unchanged."
+  [store object-id]
+  (let [object (id->entity object-id store)]
+    (if (or (selector? object) (uniquely-identified-object? object))
+      store
+      (if-let [holder-ids (seq (object-selector-holder-ids store object-id))]
+        (let [template (approximating-selector-template store object-id)
+              holders-by-root (group-by
+                               #(selector-root-id store (store-item-id %))
+                               holder-ids)
+              new-store (reduce
+                         (fn [store holder-ids-under-root]
+                           (let [[store new-id] (update-add-object-adjacent-to
+                                                 store template
+                                                 (id->entity object-id store)
+                                                 :after false)]
+                             (reduce (fn [store holder-id]
+                                       (update-directed-id-content-value
+                                        store holder-id new-id))
+                                     store holder-ids-under-root)))
+                         store (vals holders-by-root))
+              new-store (remove-unsupported-objects new-store [object-id])]
+          (reduce (fn [new-store holder-id]
+                    (abandon-problem-changes store new-store holder-id))
+                  new-store holder-ids))
+        store))))
 
 ;;; Adding new elements and objects, noting the orders in their
 ;;; templates.

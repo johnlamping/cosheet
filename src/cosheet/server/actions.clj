@@ -56,6 +56,7 @@
                          remove-stale-transparency
                          remove-stale-holder-transparency merge-element-lists
                          replace-selector-by-named-object
+                         replace-unidentified-object-in-selectors
                          add-item-tab tabs-cleanup
                          tab-query]]
     [flavors :refer [semantic-elements entity->canonical-semantic
@@ -449,18 +450,22 @@
                      (fn [store id]
                        (update-change-content store id value template))
                      store subject-ids)
-              ;; Merge the renamed object with the object that already had
-              ;; its new name, if the rename took effect.
               store (cond-> store
+                      ;; Merge the renamed object with the object that
+                      ;; already had its new name, if the rename took effect.
                       (and donor-id
                            (interned-object?
                             (id->entity renamed-object-id store)))
-                      (merge-objects renamed-object-id donor-id))
-              ;; If the rename made the object uniquely identified, the
-              ;; links holding it can no longer be transparent.
-              store (cond-> store
+                      (merge-objects renamed-object-id donor-id)
+                      ;; If the rename made the object uniquely identified,
+                      ;; the links holding it can no longer be transparent.
                       renamed-object-id
-                      (remove-stale-holder-transparency renamed-object-id))]
+                      (remove-stale-holder-transparency renamed-object-id)
+                      ;; If the rename made the object no longer uniquely
+                      ;; identified, selectors can no longer hold it.
+                      renamed-object-id
+                      (replace-unidentified-object-in-selectors
+                       renamed-object-id))]
           ;; We might have set the content on a virtual item.
           ;; This will make sure any newly created item is selected.
           (add-following-selection-by-ids store client-id subject-ids))))))
@@ -799,6 +804,20 @@
                               (id->entity id store)))))
           subject-ids))
 
+(defn- replace-unidentified-object-of-changed-element
+  "Given the store before and after a change to the element with the
+  given id, see if there is an object that became no longer uniquely
+  identified. If so, replace it in selectors with new selector
+  objects, with each affected selector getting a different object."
+  [original-store changed-store id]
+  (let [target (id->target original-store (store-item-id id))
+        object-candidate (if (link-id? target)
+                           (id->target original-store target)
+                           target)]
+    (cond-> changed-store
+      (object-id? object-candidate)
+      (replace-unidentified-object-in-selectors object-candidate))))
+
 (defn do-delete
   "Delete the subject ids. Depending on the situation, this may require
   deleting more. The general principle is to delete as little as
@@ -866,9 +885,12 @@
                 (let [store-id (store-item-id id)
                       target (id->target store store-id)
                       modified (remove-entity-by-id store store-id)]
-                  (if (item-id? target)
-                    (abandon-problem-changes store modified target)
-                    modified)))
+                  (replace-unidentified-object-of-changed-element
+                   store
+                   (if (item-id? target)
+                     (abandon-problem-changes store modified target)
+                     modified)
+                   id)))
               store subject-ids))
     ;; We have non-trivial content in a context where deleting the
     ;; entire element would cause label doms to disappear. So we
@@ -877,7 +899,8 @@
     ;; and we'll be in the first case.
     :else
     (reduce (fn [store id]
-              (update-change-content store id 'anything))
+              (replace-unidentified-object-of-changed-element
+               store (update-change-content store id 'anything) id))
             store subject-ids)))
 
 (defn do-delete-row

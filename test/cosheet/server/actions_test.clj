@@ -48,15 +48,17 @@
                                   update-action-data-for-component
                                   get-virtual-action-data]]
              [order-utils :refer [ordered-entities]]
-             [server-test-setup :refer [add-order-elements]]
+             [server-test-setup :refer [add-order-elements
+                                        add-order-elements-inside-object]]
              [model-utils :refer [label-object-template
                                   create-possible-selector-entities
                                   update-add-object-with-order
                                   update-add-element-with-order-and-ephemeral
                                   tab-query tab-topic
                                   add-at-end-of-tabs
-                                  tab-object-template
-                                  table-row-condition-id]]
+                                  tab-object-template table-object-template
+                                  table-row-condition-id
+                                  table-column-headers-id starting-store]]
              [flavors :refer [entity->canonical-semantic semantic-elements
                               semantic-to-tree object-semantic-to-tree
                               pattern->term-query
@@ -64,7 +66,8 @@
                               forward-selector-mark query-mark root-mark
                               transparent? forward-transparent-mark
                               mark-template-as-selector
-                              replace-non-selector-anythings-with-nothing]]
+                              replace-non-selector-anythings-with-nothing
+                              selector-elements]]
              [session-state :refer [update-add-session-ephemeral-object]]
              [render-utils :refer [make-component]]
              [item-render :refer [render-item-DOM-R]])
@@ -93,17 +96,15 @@
 (def c2-label (find-object-by-name base-store "c2" (link-type-object "")))
 
 (def row-condition-elements [`(~'anything (~age-label))])
-(def column-headers (map mark-template-as-selector
-                         [`(~'anything (~age-label))
-                          `(~'anything (~c2-label))]))
-(def table-list (add-order-elements
-                 `(:x
-                   ~forward-selector-mark
-                   ~root-mark
-                   (~(mark-template-as-selector
-                      (make-tree-object row-condition-elements))
-                    :row-condition)
-                   (:x :column-headers ~@column-headers))))
+(def column-headers [`(~'anything (~age-label))
+                     `(~'anything (~c2-label))])
+;; A real table object, but marked as a root, since no tab holds it.
+(def table-object (first (add-order-elements-inside-object
+                          (add-elements-to-entity
+                           (table-object-template row-condition-elements
+                                                  column-headers)
+                           [root-mark])
+                          initial)))
 (def joe-object-list
   (make-tree-object
    (concat (map add-order-elements
@@ -125,7 +126,7 @@
                    (45 (~age-label))))
             ;; A top-level order, as real row objects have.
             [`(~o2 :order)]))))
-(def t0 (let [[s1 table-id] (add-isolated-element base-store table-list)
+(def t0 (let [[s1 table-id] (add-object base-store table-object)
               ;; A top-level order, as real row conditions have.
               [s2 _] (add-element s1 (id->source
                                        s1 (table-row-condition-id table-id s1))
@@ -1049,6 +1050,56 @@
                                                holder-id)]})]
     (is (not (id-valid-link? new-store holder-id)))
     (is (id-known-object? new-store joe-id))))
+
+(deftest unidentified-object-in-selectors-test
+  ;; A column header holds the named object Fred. Removing Fred's name
+  ;; makes the header hold a selector object approximating him instead.
+  ;; This uses a starting store, whose table is held by a rooted tab.
+  (let [persons-store (starting-store "Persons")
+        tab (first (matching-items tab-query persons-store))
+        headers-id (table-column-headers-id (:item-id (tab-topic tab))
+                                            persons-store)
+        header-id (:item-id (first (semantic-elements
+                                    (id->entity headers-id persons-store))))
+        [s1 fred-id] (add-object persons-store
+                                 (make-tree-object
+                                        [`("Fred" (~name-label) (~o4 :order))
+                                         `("male" (~o5 :order))
+                                         `(~o5 :order)]))
+        fred-name-id (:item-id (label->element (id->object fred-id s1)
+                                               name-label))
+        s2 (update-source s1 header-id fred-id)
+        generic-name (fn [new-store]
+                       `(~'anything (~(in-different-store name-label
+                                                          new-store))))
+        ;; A function checking that an object made to replace Fred as
+        ;; the content of header-id has the given name elements, plus
+        ;; the expected other element matching Fred's.
+        check-replacement
+        (fn [new-store name-elements]
+          (let [new-content (id->object (id->source new-store header-id)
+                                        new-store)]
+            (is (not= (:item-id new-content) fred-id))
+            (is (object-selector? new-content))
+            (is (check (map semantic-to-tree (selector-elements new-content))
+                       (as-set (concat name-elements ['("male")]))))))]
+    ;; Deleting the whole name element. Fred, with nothing holding him,
+    ;; is removed.
+    (let [new-store (do-delete s2 {:subject-ids [fred-name-id]
+                                   :complete-entity true})]
+      (check-replacement new-store [])
+      (is (not (id-known-object? new-store fred-id))))
+    ;; Deleting the name's content blanks it. Fred's blank name doesn't
+    ;; make him a root, so he is removed.
+    (let [new-store (do-delete s2 {:subject-ids [fred-name-id]})]
+      (check-replacement new-store [(generic-name new-store)])
+      (is (not (id-known-object? new-store fred-id))))
+    ;; Setting the name to blank.
+    (let [new-store (do-set-content s2 (assoc stub-args
+                                              :subject-ids [fred-name-id]
+                                              :from "Fred" :to ""))]
+      (check-replacement new-store [(generic-name new-store)])
+      (is (not (id-known-object? new-store fred-id))))))
 
 (deftest do-delete-tab-test
   (let [[s _] (add-isolated-element

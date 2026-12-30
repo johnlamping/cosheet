@@ -11,7 +11,7 @@
                                       label->elements label->element
                                       label->content content->elements
                                       content all-elements forward-elements
-                                      containing-elements
+                                      containing-elements reverse?
                                       to-tree make-reverse-item-id]]
                       [orderable :as orderable]
                       [store :refer [new-element-store update-source
@@ -54,7 +54,9 @@
                               reverse-selector-mark object-selector-mark
                               query-mark
                               transparent? forward-transparent-mark
-                              reverse-transparent-mark root-mark]]
+                              reverse-transparent-mark root-mark
+                              make-non-semantic-tree-object
+                              selector-elements]]
              [order-utils :refer [ordered-entities]])
             ; :reload
             ))
@@ -237,6 +239,101 @@
                           '(nothing)
                           '("female")])))
       (is (= name-id (:item-id (label->element fred name-label)))))))
+
+(deftest replace-unidentified-object-in-selectors-test
+  (let [age-label-obj (find-object-by-name store "age" (link-type-object ""))
+        [s1 fred-id] (add-object
+                      store
+                      (make-tree-object
+                       [`("Fred" (~name-label) (~o1 :order))
+                        `("male" (~o2 :order))
+                        `(39 (~age-label-obj) (~o3 :order))
+                        `(~(make-tree-object [`("x" (~o4 :order))])
+                          ~forward-transparent-mark (~o4 :order))
+                        `(~(make-tree-object [`("hidden" (~o6 :order))])
+                          (~o6 :order))
+                        `(~o7 :order)]))
+        fred-ref (id->object fred-id s1)
+        fred-name-id (:item-id (label->element fred-ref name-label))
+        [s2 holder-id] (add-object s1 (make-non-semantic-tree-object
+                                       [root-mark]))
+        ;; Query root A, like a row condition, holds Fred twice.
+        [s3 root-a-holder-id] (add-element
+                               s2 holder-id
+                               (list (make-tree-object
+                                      [object-selector-mark query-mark
+                                       `(~fred-ref ~forward-selector-mark
+                                         (~o1 :order))
+                                       `(~fred-ref ~forward-selector-mark
+                                         (~o2 :order))])))
+        root-a-id (id->source s3 root-a-holder-id)
+        ;; Query root B, like a column header, holds Fred.
+        [s4 root-b-id] (add-element s3 holder-id
+                                    `(~fred-ref ~forward-selector-mark
+                                      ~query-mark))
+        ;; A non-selector element holds Fred.
+        [s5 plain-id] (add-element s4 holder-id (list fred-ref))
+        new-store (replace-unidentified-object-in-selectors
+                   (remove-entity-by-id s5 fred-name-id) fred-id)
+        a-content-ids (map #(:item-id (content %))
+                           (semantic-elements (id->entity root-a-id new-store)))
+        a-content-id (first a-content-ids)
+        a-content (id->object a-content-id new-store)
+        b-content-id (id->source new-store root-b-id)
+        b-content (id->object b-content-id new-store)
+        expected-elements (fn [store name-elements]
+                            (as-set (concat
+                                     name-elements
+                                     ['("male")
+                                      `(39 (~(in-different-store age-label-obj
+                                                                 store)))
+                                      '([:object "x"])])))]
+    ;; Each root gets its own selector object, approximating Fred.
+    (is (= (count (distinct a-content-ids)) 1))
+    (is (not= a-content-id b-content-id))
+    (is (not= a-content-id fred-id))
+    (is (selector? a-content))
+    (is (every? selector? (remove reverse? (semantic-elements a-content))))
+    (is (check (map semantic-to-tree (selector-elements a-content))
+               (expected-elements new-store [])))
+    (is (selector? b-content))
+    (is (every? selector? (semantic-elements b-content)))
+    (is (check (map semantic-to-tree (selector-elements b-content))
+               (expected-elements new-store [])))
+    ;; The non-selector holder keeps Fred, who is still supported.
+    (is (= (id->source new-store plain-id) fred-id))
+    ;; Without the non-selector holder, Fred is removed.
+    (let [new-store (replace-unidentified-object-in-selectors
+                     (remove-entity-by-id s4 fred-name-id) fred-id)]
+      (is (not (id-known-object? new-store fred-id)))
+      (is (id-known-object? new-store (id->source new-store root-b-id))))
+    ;; A reference to a uniquely identified object is dropped.
+    (let [[s6 bob-id] (add-object s5 (make-tree-object
+                                      [`("Bob" (~name-label) (~o1 :order))]))
+          s7 (first (add-element s6 fred-id (list (id->object bob-id s6))))
+          new-store (replace-unidentified-object-in-selectors
+                     (remove-entity-by-id s7 fred-name-id) fred-id)]
+      (is (check (map semantic-to-tree
+                      (selector-elements
+                       (id->object (id->source new-store root-b-id)
+                                   new-store)))
+                 (expected-elements new-store []))))
+    ;; A blanked name becomes a generic selector name.
+    (let [new-store (replace-unidentified-object-in-selectors
+                     (update-source s5 fred-name-id 'nothing) fred-id)]
+      (is (check (map semantic-to-tree
+                      (selector-elements
+                       (id->object (id->source new-store root-b-id)
+                                   new-store)))
+                 (expected-elements
+                  new-store
+                  [`(~'anything (~(in-different-store name-label
+                                                      new-store)))]))))
+    ;; An object that is still uniquely identified is left alone.
+    (let [s6 (first (add-element s5 fred-id `("Freddy" (~name-label))))
+          s7 (remove-entity-by-id s6 fred-name-id)]
+      (is (identical? (replace-unidentified-object-in-selectors s7 fred-id)
+                      s7)))))
 
 (deftest changes-to-merge-elements-test
   (is (check (changes-to-merge-elements [2 3 4] [1 2 3])

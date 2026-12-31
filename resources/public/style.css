@@ -90,6 +90,8 @@
 :root {
     --border-color: hsl(0, 0%, 80%);           /* default border/shadow gray */
     --border-color-dark: hsl(0, 0%, 75%);      /* stronger border (toolbar, tools, batch) */
+    --border-color-darker: hsl(0, 0%, 60%);    /* row condition and column header frame */
+    --query-text-color: hsl(0, 0%, 45%);       /* query contents */
     --bg-subtle: hsl(0, 0%, 95%);              /* empty cells, virtual tabs, tool buttons */
     --bg-toolbar: hsl(0, 0%, 97%);             /* toolbar and hovered-tool background */
     --tooltip-bg: hsl(0, 0%, 40%);             /* tooltip background */
@@ -205,9 +207,7 @@ body {
     overflow-wrap: break-word;
 }
 
-/* grayish indicators of places where there is no current content and
-   that aren't providing the background for labels */
-.selectable:not(.content-text):not(.label-wrapping-elements) {
+.selectable.virtual:not(.label-wrapping-elements) {
     background-color: var(--bg-subtle);
 }
 
@@ -736,10 +736,6 @@ body {
     min-width: 300px;
     flex: 1 0 auto;
     position: relative;
-    box-shadow: 3px 5px 5px 0px grey;
-    margin-right: 3px;
-    margin-bottom: 3px;
-    z-index: 1;
 
     & > *:first-child {
         min-width: 50px;
@@ -763,8 +759,6 @@ body {
 }
 
 .table-header::before, .query-condition:before {
-    box-shadow: inset -5px 5px 5px 5px hsla(0, 0%, 100%, 0.6),
-                inset -5px -5px 10px 0px hsla(0, 0%, 0%, 0.2);
     display: inline-block;
     content:" ";
     top: 0px;
@@ -775,6 +769,39 @@ body {
     z-index: 1;
     border-radius: 5px;
     pointer-events: none;
+}
+
+/* In a table, the row condition sits directly above the column headers,
+   with its shadow falling on them. Its interior is white, so placeholder
+   contents don't look like virtual cells. */
+.table > .query-condition {
+    border-color: var(--border-color-darker);
+    margin-top: var(--bw); /* Below the tabs' bottom line, so the border shows. */
+    border-bottom-left-radius: 0px;
+    border-bottom-right-radius: 0px;
+    margin-right: 8px; /* Room for the full width of the shadow. */
+    box-shadow: 3px 2px 5px 0px grey;
+    z-index: 2; /* Above the headers, so the shadow falls on them. */
+
+    /* The overlay lies above the contents, so the shimmer shows over them. */
+    &::before {
+        background-image: var(--shimmer-right), var(--shimmer-left), var(--shimmer-down);
+    }
+}
+
+/* The frame's sides and bottom are drawn over the header cells' own
+   borders. The line above the headers is the row condition's bottom border. */
+.table-header::before {
+    border-style: solid; /* The * rule doesn't reach pseudo-elements. */
+    border-width: 0px var(--bw) var(--bw) var(--bw);
+    border-color: var(--border-color-darker);
+    border-radius: 0px;
+}
+
+/* Query contents are patterns, not values: important, but not fixed. */
+.table > .query-condition .content-text, .table-header .content-text {
+    font-weight: 600;
+    color: var(--query-text-color);
 }
 
 /* Merge the border of the wrapped element with the query-holder border. */
@@ -801,10 +828,13 @@ body {
     align-items: flex-start;
     overflow-x: auto;
     overflow-y: hidden;
-    margin-left: 3px;
+    padding-right: 8px; /* Room for the full width of the header's shadow. */
 
     & > .column-header-sequence {
-        border-bottom-width: var(--bw);
+        /* Room for the last header's overlap, under the frame's side. */
+        padding-right: var(--bw);
+        z-index: 1;
+        box-shadow: 3px 2px 5px 0px grey;
     }
 }
 
@@ -836,6 +866,10 @@ body {
     & > * {
         flex: 0 0 auto;
     }
+}
+
+.column-header-sequence {
+    background-color: transparent;
 }
 
 .column-header {

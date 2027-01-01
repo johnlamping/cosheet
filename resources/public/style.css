@@ -43,9 +43,9 @@
                              generated for hierarchies. It can also hold
                              a combination of a reverse direction arrow
                              and an inner horizontal-labels-element.
-     horizontal-header       One node of the labels in the two-column label
+     two-column-label        One node of the labels in the two-column label
                              layout.
-     horizontal-value-last   The holder of the value(s) in the two-column
+     two-column-last-value   The holder of the value(s) in the two-column
                              label layout for which the node is the last
                              hierarchy node under a higher node.
      virtual-wrapper         A label wrapper whose label is virtual.
@@ -539,7 +539,7 @@ body {
 .horizontal-labels-element {
     display: flex;
     flex-direction: row;
-    /* Match the corners of a contained horizontal-header, so our
+    /* Match the corners of a contained two-column-label, so our
        background doesn't show outside it. */
     border-top-left-radius: var(--radius);
     border-bottom-left-radius: var(--radius);
@@ -625,19 +625,19 @@ body {
         margin: 0px 0px var(--nbw) 0px;
     }
 
-    &.wide > :last-child.horizontal-value-last {
+    &.wide > :last-child.two-column-last-value {
         border-bottom-width: 4px;
     }
 }
 
-.horizontal-value-last {
+.two-column-last-value {
     border-bottom-width: var(--bw);
     display: flex;
     flex-direction: row;
 
     & > .vertical-stack,
     & > .content-text,
-    & > .horizontal-value-last {
+    & > .two-column-last-value {
         width: 100%;
     }
 }
@@ -652,7 +652,7 @@ body {
     }
 }
 
-.horizontal-header {
+.two-column-label {
     flex: 1;
     display: flex;
     flex-direction: row;
@@ -683,13 +683,13 @@ body {
         margin-bottom: var(--nbw);
         border-bottom-left-radius: var(--radius);
 
-        &.indent > .horizontal-header {
+        &.indent > .two-column-label {
             margin-bottom: 0px;
         }
     }
 }
 
-.horizontal-header.top-border, .query-holder{
+.two-column-label.top-border, .query-holder{
     background-image: var(--shimmer-right), var(--shimmer-down);
     border-top-width: var(--bw);
     border-top-left-radius: var(--radius);

@@ -415,22 +415,22 @@
                 :orientation :horizontal))
        hierarchy))
 
-(defn horizontal-label-wrapper
-  "Return a modifier for a horizontal label dom that is logically part of
-  a possibly larger entity."
+(defn two-column-label-wrapper
+  "Return a modifier for a label dom in the two-column label layout that
+  is logically part of a possibly larger entity."
   [body is-first is-last]
-  [:div {:class (cond-> "link-type horizontal-header"
+  [:div {:class (cond-> "link-type two-column-label"
                   is-first (str " top-border")
                   (not is-first) (str " indent")
                   is-last (str " bottom-border"))}
    body])
 
-(defn horizontal-value-wrapper
-  "Return a modifier for a value in a horizontal label layout that is 
+(defn two-column-value-wrapper
+  "Return a modifier for a value in the two-column label layout that is
    logically part of a larger entity."
   [body is-first is-last]
   (if (and is-last (not is-first))
-    [:div {:class "horizontal-value-last"} body]
+    [:div {:class "two-column-last-value"} body]
     body))
 
 (defn one-column-of-hierarchy-two-column-DOM
@@ -472,12 +472,12 @@
           label-doms (one-column-of-hierarchy-two-column-DOM
                       hierarchy
                       hierarchical-elements-property-elements-DOM
-                      horizontal-label-wrapper
+                      two-column-label-wrapper
                       label-spec 0.25)          
           items-doms (one-column-of-hierarchy-two-column-DOM
                       hierarchy
                       hierarchy-leaf-elements-DOM
-                      horizontal-value-wrapper
+                      two-column-value-wrapper
                       specification 0.6875)]
       (map
        (fn [label-dom items-dom only-entity]

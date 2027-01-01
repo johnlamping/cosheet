@@ -866,7 +866,7 @@
                    ;; test-id, with no labels, gets a virtual label.
                    [:div {:class "horizontal-labels-element link-type wide"}
                     [:div {:class
-                           "link-type horizontal-header top-border bottom-border"}
+                           "link-type two-column-label top-border bottom-border"}
                      [:component
                       {:width 0.375
                        :template virtual-label-template
@@ -891,7 +891,7 @@
                    ;; elem-id, with no labels, gets a virtual label.
                    [:div {:class "horizontal-labels-element link-type wide"}
                     [:div {:class
-                           "link-type horizontal-header top-border bottom-border"}
+                           "link-type two-column-label top-border bottom-border"}
                      [:component
                       {:width 0.375
                        :template virtual-label-template
@@ -916,7 +916,7 @@
                    ;; The "common" label, shared by e1 and e2, heads the
                    ;; hierarchy.
                    [:div {:class "horizontal-labels-element link-type wide"}
-                    [:div {:class "link-type horizontal-header top-border"}
+                    [:div {:class "link-type two-column-label top-border"}
                      [:component
                       {:width 0.375
                        :template label-template
@@ -938,9 +938,9 @@
                                  :get-action-data (virt-AD)}]]
                    ;; e1, under the shared label, shows its own "a" label.
                    [:div {:class "horizontal-labels-element link-type wide"}
-                    [:div {:class "link-type horizontal-header indent"}
+                    [:div {:class "link-type two-column-label indent"}
                      [:div {:class
-                            "link-type horizontal-header top-border bottom-border"}
+                            "link-type two-column-label top-border bottom-border"}
                       [:component
                        {:width 0.375
                         :template label-template
@@ -963,9 +963,9 @@
                    ;; e2, the last child, shows its own "b" label.
                    [:div {:class "horizontal-labels-element link-type wide"}
                     [:div {:class
-                           "link-type horizontal-header indent bottom-border"}
+                           "link-type two-column-label indent bottom-border"}
                      [:div {:class
-                            "link-type horizontal-header top-border bottom-border"}
+                            "link-type two-column-label top-border bottom-border"}
                       [:component
                        {:width 0.375
                         :template label-template
@@ -976,7 +976,7 @@
                         :render-dom render-item-DOM-R
                         :complete-entity true
                         :get-action-data (default-AD)}]]]
-                    [:div {:class "horizontal-value-last"}
+                    [:div {:class "two-column-last-value"}
                      [:component
                       {:width 1.03125
                        :template (as-set (list 'anything (list common-object)
@@ -1358,7 +1358,7 @@
            [:div {:class "vertical-stack"}
             [:div {:class "horizontal-labels-element link-type wide"}
              [:div {:class
-                    "link-type horizontal-header top-border bottom-border"}
+                    "link-type two-column-label top-border bottom-border"}
               [:component {:width 0.375
                            :template virtual-label-template
                            :virtual-object-reference-template
@@ -1380,7 +1380,7 @@
                           :get-action-data (default-AD)}]]
             [:div {:class "horizontal-labels-element link-type wide"}
              [:div {:class
-                    "link-type horizontal-header top-border bottom-border"}
+                    "link-type two-column-label top-border bottom-border"}
               [:component {:width 0.375
                            :template virtual-label-template
                            :virtual-object-reference-template
@@ -1419,7 +1419,7 @@
                        :get-action-data (pass-AD)}]
           [:div {:class "vertical-stack"}
            [:div {:class "horizontal-labels-element link-type wide"}
-            [:div {:class (str "link-type horizontal-header"
+            [:div {:class (str "link-type two-column-label"
                                " top-border bottom-border")}
              [:component {:width 0.375, :template label-template
                           :parallel-ids [(:element-1-id ids)]
@@ -1435,7 +1435,7 @@
                          :render-dom render-item-DOM-R
                          :get-action-data (default-AD)}]]
            [:div {:class "horizontal-labels-element link-type wide"}
-            [:div {:class (str "link-type horizontal-header"
+            [:div {:class (str "link-type two-column-label"
                                " top-border bottom-border")}
              [:component {:width 0.375, :template label-template
                           :parallel-ids [(:element-2-id ids)]
@@ -1472,7 +1472,7 @@
           [:div {:class "vertical-stack"}
            [:div {:class "horizontal-labels-element link-type wide"}
             [:div {:class
-                   "link-type horizontal-header top-border bottom-border"}
+                   "link-type two-column-label top-border bottom-border"}
              [:component {:width 0.375
                           :template label-template
                           :parallel-ids [(:element-0-id ids)]
@@ -1488,7 +1488,7 @@
                          :render-dom render-item-DOM-R
                          :get-action-data (default-AD)}]]
            [:div {:class "horizontal-labels-element link-type wide"}
-            [:div {:class "link-type horizontal-header top-border"}
+            [:div {:class "link-type two-column-label top-border"}
              [:component {:width 0.375
                           :template label-template
                           :parallel-ids (as-set [(:element-1-id ids)
@@ -1507,9 +1507,9 @@
                          :render-dom (virt-DOM)
                          :get-action-data (virt-AD)}]]
            [:div {:class "horizontal-labels-element link-type wide"}
-            [:div {:class "link-type horizontal-header indent"}
+            [:div {:class "link-type two-column-label indent"}
              [:div {:class
-                    "link-type horizontal-header top-border bottom-border"}
+                    "link-type two-column-label top-border bottom-border"}
               [:component {:width 0.375
                            :template label-template
                            :parallel-ids [(:element-1-id ids)]
@@ -1528,9 +1528,9 @@
                          :render-dom render-item-DOM-R
                          :get-action-data (default-AD)}]]
            [:div {:class "horizontal-labels-element link-type wide"}
-            [:div {:class "link-type horizontal-header indent bottom-border"}
+            [:div {:class "link-type two-column-label indent bottom-border"}
              [:div {:class
-                    "link-type horizontal-header top-border bottom-border"}
+                    "link-type two-column-label top-border bottom-border"}
               [:component {:width 0.375
                            :template label-template
                            :parallel-ids [(:element-2-id ids)]
@@ -1539,7 +1539,7 @@
                            :render-dom render-item-DOM-R
                            :complete-entity true
                            :get-action-data (default-AD)}]]]
-            [:div {:class "horizontal-value-last"}
+            [:div {:class "two-column-last-value"}
              [:component {:width 1.03125
                           :template (as-set `(~'anything
                                               (~both-object)
@@ -1551,7 +1551,7 @@
                           :get-action-data (default-AD)}]]]
            [:div {:class "horizontal-labels-element link-type wide"}
             [:div {:class
-                   "link-type horizontal-header top-border bottom-border"}
+                   "link-type two-column-label top-border bottom-border"}
              [:component {:width 0.375
                           :template virtual-label-template
                           :virtual-object-reference-template
@@ -1580,7 +1580,7 @@
   "The header dom showing the shared label of the given elements, which
   all have one label."
   [elements]
-  [:div {:class "link-type horizontal-header top-border bottom-border"}
+  [:div {:class "link-type two-column-label top-border bottom-border"}
    [:component {:width 0.75
                 :template label-template
                 :parallel-ids (map :item-id elements)

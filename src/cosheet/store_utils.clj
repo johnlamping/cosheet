@@ -12,7 +12,7 @@
                     id-identified-object?
                     link-type-object? object-type-object? non-type-object?
                     conflux-tree-object? conflux-tree-object-id
-                    content reverse? all-elements to-tree
+                    content reverse? all-elements
                     in-different-store
                     label->elements content->elements
                     make-tree-object name-label link-type object-type]]

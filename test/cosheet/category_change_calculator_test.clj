@@ -8,8 +8,7 @@
                       [calculator :refer [make-calculator-data
                                           compute request unrequest]]
                       [utils :refer :all]
-                      [category-change-calculator :refer :all]
-                      [test-utils :refer [check any]])
+                      [category-change-calculator :refer :all])
             ; :reload
             ))
 

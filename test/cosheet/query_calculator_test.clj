@@ -15,7 +15,7 @@
                       [calculator :refer [make-calculator-data compute]]
                       [query :refer [make-variable-query]]
                       [query-calculator :refer [matching-item-ids-R]]
-                      [test-utils :refer [check]]
+                      [test-utils :refer [check any as-set]]
                      )
             (cosheet.server
              [model-utils :refer [remove-entity-by-id]])

@@ -7,7 +7,7 @@
              [utils :refer [parse-string-as-number]]
              [debug :refer [simplify-for-print]]
              [test-utils :refer [check any as-set]]
-             [store :refer [->ItemId new-element-store new-mutable-store]]
+             [store :refer [->ItemId new-mutable-store]]
              store-impl
              [store-utils :refer [find-object-by-name
                                   object-type-object link-type-object]]
@@ -18,7 +18,7 @@
              [calculator :refer [make-calculator-data compute]]
              [task-queue :refer [make-priority-task-queue]])
             (cosheet
-             [entity :refer [make-tree-object name-label object-type]]
+             [entity :refer [make-tree-object]]
              [store-utils :refer [link-type-object]])
             (cosheet.server
              [session-state :refer :all]

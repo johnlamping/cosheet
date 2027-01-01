@@ -7,7 +7,7 @@
              [canonical :refer [canonicalize]]
              [store :refer [new-element-store]]
              store-impl
-             [store-utils :refer [add-isolated-element add-element]]
+             [store-utils :refer [add-isolated-element]]
              [query :refer [matching-items]]
              query-impl
              [debug :refer [simplify-for-print]]

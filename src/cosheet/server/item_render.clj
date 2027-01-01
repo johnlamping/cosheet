@@ -7,8 +7,7 @@
                     interned-object? universal-object?
                     label-object? name-element? target-entity
                     label->elements content->elements
-                    forward-elements reverse-elements
-                    reverse? containing-elements
+                    reverse?
                     name-label link-type object-type
                     all-presumed-interned-in-different-store
                     add-elements-to-entity]]

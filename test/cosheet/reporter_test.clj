@@ -4,7 +4,7 @@
             [clojure.pprint :refer [pprint]]
             (cosheet [reporter :refer :all]
                       [utils :refer [multiset]]
-                      [test-utils :refer [check]])
+                      [test-utils :refer [check any as-set]])
             ; :reload
             ))
 

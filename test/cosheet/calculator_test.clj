@@ -2,10 +2,10 @@
   (:require [clojure.test :refer [deftest is]]
             (cosheet [reporter :refer [make-reporter reporter-atom reporter-data
                                         reporter-value-or-invalid set-value!
-                                        data-value-or-invalid 
+                                        data-value-or-invalid
                                         reporter-valid? reporter?
                                         set-calculator-data-if-needed!
-                                        set-attendee! change-data! invalid
+                                        set-attendee! invalid
                                         validity-category]]
                       [task-queue :refer [make-priority-task-queue]]
                       [calculator :refer :all]

@@ -13,7 +13,7 @@
                    store-update-control-return!
                    id->target target-label->ids
                    source->ids id-known?
-                   object-id? link-id? item-id? interned-object-id?
+                   object-id? link-id? item-id?
                    undo! redo!
                    name-label-id generic-primitive?
                    current-store
@@ -59,7 +59,7 @@
                          replace-unidentified-object-in-selectors
                          add-item-tab tabs-cleanup
                          tab-query]]
-    [flavors :refer [semantic-elements entity->canonical-semantic
+    [flavors :refer [semantic-elements
                      semantic-element? selector->term-query
                      selector? object-selector? ordered-semantic-to-tree
                      object-semantic-to-tree semantic-to-tree]]

@@ -14,7 +14,6 @@
                       [reporter-macros :refer [app-R cache-R seq-R let-R]]
                       [utils :refer :all]
                       [cache-calculator :refer :all]
-                      [test-utils :refer [check any]]                      
                       [propagation-test-utils :refer [check-propagation]])
             ; :reload
             ))

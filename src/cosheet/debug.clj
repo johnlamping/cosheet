@@ -9,7 +9,7 @@
                                       label->elements name-label
                                       id->entity item-id-name DirectedItemId
                                       reverse? primitive? stored-entity?
-                                      to-tree uniquely-identified-object?]]
+                                      to-tree]]
                       [query :refer [matching-items]]
                       [reporter :refer [reporter?
                                         reporter-data

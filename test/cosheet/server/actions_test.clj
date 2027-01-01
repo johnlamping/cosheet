@@ -4,37 +4,35 @@
             [clojure.pprint :refer [pprint]]
             (cosheet
              [utils :refer [dissoc-in]]
-             [orderable :refer [initial split earlier?]]
-             [map-reporter :refer [make-map-reporter map-reporter-get-current
-                                map-reporter-reset!]]
+             [orderable :refer [initial split]]
+             [map-reporter :refer [make-map-reporter]]
              [entity :as entity :refer [id->entity id->element id->object
-                                        to-tree make-reverse-item-id reverse?
+                                        make-reverse-item-id
                                         content label->element
                                         label->elements label->content
-                                        name-label link-type object-type
+                                        name-label link-type
                                         make-tree-object make-tree-element
                                         add-elements-to-entity
                                         uniquely-identified-object?
                                         all-presumed-interned-in-different-store
                                         in-different-store]]
-             [calculator :refer [make-calculator-data compute]]
-             [debug :refer [store-as-list simplify-for-print]]
+             [calculator :refer [make-calculator-data]]
+             [debug :refer [simplify-for-print]]
              entity-impl
-             [query :refer [matching-elements matching-items
-                            make-variable-query]]
+             [query :refer [matching-elements matching-items]]
              [store :refer [new-element-store new-mutable-store
-                            name-label-id target->ids source->ids id->source
+                            source->ids id->source
                             target-label->ids
                             current-store id-valid-link? id-known?
                             id->target id->string
-                            get-new-object-id object-id? id-known-object?
+                            object-id? id-known-object?
                             update-source store-update!
                             update-equivalent-undo-point]]
              [store-utils :refer [add-isolated-element add-element add-object
                                   add-universal-objects
                                   add-link-type-object
                                   find-object-by-name
-                                  link-type-object object-type-object]]
+                                  link-type-object]]
              [task-queue :refer [make-priority-task-queue]]
              mutable-store-impl
              [canonical :refer [canonicalize]]
@@ -47,7 +45,6 @@
              [action-data :refer [get-id-action-data default-get-action-data
                                   update-action-data-for-component
                                   get-virtual-action-data]]
-             [order-utils :refer [ordered-entities]]
              [server-test-setup :refer [add-order-elements
                                         add-order-elements-inside-object]]
              [model-utils :refer [label-object-template
@@ -63,13 +60,12 @@
                               semantic-to-tree object-semantic-to-tree
                               pattern->term-query
                               object-selector? forward-selector?
-                              forward-selector-mark query-mark root-mark
+                              forward-selector-mark root-mark
                               transparent? forward-transparent-mark
                               mark-template-as-selector
                               replace-non-selector-anythings-with-nothing
                               selector-elements]]
              [session-state :refer [update-add-session-ephemeral-object]]
-             [render-utils :refer [make-component]]
              [item-render :refer [render-item-DOM-R]])
             ; :reload
             ))

@@ -7,7 +7,6 @@
                       [store :refer [add-link make-item-id ->ItemId
                                      get-new-object-id
                                      new-element-store new-mutable-store
-                                     track-modified-ids
                                      current-store
                                      update-source store-update!
                                      name-label-id link-type-id]]

@@ -7,15 +7,13 @@
              [entity :refer [to-tree id->object id->element
                              make-reverse-item-id
                              make-tree-element make-tree-object
-                             content
                              all-elements forward-elements in-different-store
                              name-label link-type object-type]]
              entity-impl
              query-impl
              [store-impl :refer :all]
-             [task-queue :refer [make-priority-task-queue]]
              [canonical :refer [canonicalize]]
-             [test-utils :refer [check as-set]])
+             [test-utils :refer [check any as-set]])
             (cosheet
              [test-setup :refer [cyclic-and-shared-a-b-stores]])
             ; :reload

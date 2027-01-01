@@ -3,7 +3,7 @@
             [clojure.pprint :refer [pprint]]
             (cosheet
              [store :refer [new-element-store]]
-             [entity :as entity  :refer [to-tree id->entity id->object
+             [entity :as entity  :refer [id->entity id->object
                                          name-label]]
              [canonical :refer [canonicalize]]
              [store-utils :refer [add-element add-isolated-element

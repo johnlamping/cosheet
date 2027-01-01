@@ -10,15 +10,14 @@
                             id->target]]
              store-impl
              mutable-store-impl
-             [store-utils :refer [add-isolated-element add-element add-object
+             [store-utils :refer [add-isolated-element add-object
                                   add-universal-objects
                                   add-link-type-object
                                   find-object-by-name
                                   link-type-object]]
-             [query :refer [matching-items matching-elements
+             [query :refer [matching-elements
                             extended-by?]]
              [entity :as entity  :refer [id->entity in-different-store
-                                         label->elements
                                          make-tree-object link-type name-label]]
              [debug :refer [simplify-for-print]]
              entity-impl
@@ -33,7 +32,6 @@
                                   composed-get-action-data
                                   parallel-items-get-action-data
                                   get-item-or-exemplar-action-data]]
-             [order-utils :refer [ordered-entities]]
              [server-test-setup :refer [add-order-elements
                                         add-order-elements-inside-object]]
              [render-utils :refer [ensure-label-object

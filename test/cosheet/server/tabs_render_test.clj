@@ -2,12 +2,8 @@
   (:require [clojure.test :refer [deftest is]]
             (cosheet
              [orderable :refer [split initial]]
-             [entity :refer [label->elements make-tree-object]]
-             [store :refer [new-element-store]]
              store-impl
-             [store-utils :refer [add-element add-isolated-element
-                                  link-type-object object-type-object]]
-             [entity :refer [id->element id->object]]
+             [entity :refer [id->object]]
              [query :refer [matching-elements]]
              [debug :refer [simplify-for-print]]
              entity-impl

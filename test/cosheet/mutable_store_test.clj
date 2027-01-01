@@ -10,7 +10,7 @@
                                ;; TODO: Remove this
                                reporter-data]]
              [calculator :refer [make-calculator-data propagate-calculator-data!
-                                 request compute computation-value]]
+                                 computation-value]]
              [category-change-calculator :refer [category-change-R]]
              store-impl
              [mutable-store-impl :refer :all]

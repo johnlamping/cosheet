@@ -2,23 +2,22 @@
   (:require [clojure.test :refer [deftest is]]
             (cosheet [orderable :refer [split initial]]
                       [entity :refer [in-different-store stored-entity?
-                                      link-type object-type name-label
+                                      link-type name-label
                                       make-tree-object make-tree-element
-                                      make-conflux-tree-object make-tree-id
-                                      object? interned-object?
+                                      object?
                                       all-presumed-interned-in-different-store
                                       id->object id->entity id->element
                                       label->elements label->element
                                       label->content content->elements
                                       content all-elements forward-elements
-                                      containing-elements reverse?
+                                      reverse?
                                       to-tree make-reverse-item-id]]
                       [orderable :as orderable]
                       [store :refer [new-element-store update-source
                                      id->source id->target
                                      target->ids source->ids
                                      target-source->ids id-valid-link?
-                                     get-new-object-id add-link remove-link
+                                     add-link
                                      name-label-id id-known-object?]]
                       [store-utils :refer [add-element add-object
                                            add-isolated-element
@@ -27,30 +26,21 @@
                                            find-object-by-name
                                            object-type-object
                                            link-type-object]]
-                      [query :refer [matching-items matching-elements
-                                     make-not-query make-variable-query
-                                     variable-name]]
+                      [query :refer [matching-items matching-elements]]
                       entity-impl
-                      [reporter :refer [reporter-value-or-invalid]]
-                      [calculator :refer [request compute make-calculator-data]]
-                      [task-queue :refer [make-priority-task-queue]]
                       [canonical :refer [canonicalize]]
                       [debug :refer [simplify-for-print]]
                       [test-utils :refer [check any as-set]])
-            (cosheet
-             [test-setup :refer [cyclic-and-shared-a-b-stores]])
             (cosheet.server
              [model-utils :refer :all]
              [flavors :refer [semantic-element? semantic-elements
                               semantic-to-tree ordered-semantic-to-tree
                               object-semantic-to-tree
                               entity->canonical-semantic
-                              transform-pattern-toward-term
                               pattern->term-query
                               mark-template-as-selector
-                              replace-non-selector-anythings-with-nothing
                               add-non-selector-to-fixed-term
-                              selector? forward-selector? forward-selector-mark
+                              selector? forward-selector-mark
                               reverse-selector-mark object-selector-mark
                               query-mark
                               transparent? forward-transparent-mark

@@ -10,8 +10,7 @@
                     make-tree-element make-tree-object make-tree-id
                     make-tree-object-copying-id add-elements-to-entity
                     make-conflux-tree-object conflux-tree-object-id
-                    conflux-tree-object? non-conflux-tree-object?
-                    conflux-uninterned-object?
+                    conflux-tree-object?
                     convert-unneeded-conflux-tree-objects
                     identity-post-fn threaded-traverse
                     repetition-avoiding-threaded-traverse

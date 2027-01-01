@@ -1,7 +1,7 @@
 (ns cosheet.canonical-test
   (:require [clojure.test :refer [deftest is]]
             (cosheet [canonical :refer :all]
-                      [test-utils :refer [check]]
+                      [test-utils :refer [check any as-set]]
                       [store :refer [make-item-id new-element-store]]
                       store-impl
                       [store-utils :refer [add-object add-universal-objects]]

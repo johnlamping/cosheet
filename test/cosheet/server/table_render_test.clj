@@ -5,24 +5,21 @@
              [orderable :as orderable]
              [store :refer [new-element-store]]
              store-impl
-             [store-utils :refer [add-isolated-element add-element add-object
+             [store-utils :refer [add-isolated-element add-object
                                   add-universal-objects
                                   add-link-type-object
                                   find-object-by-name
                                   link-type-object]]
-             [query :refer [matching-items matching-elements]]
+             [query :refer [matching-elements]]
              [entity :as entity  :refer [id->element id->object
-                                         label->elements to-tree
                                          make-tree-object
                                          link-type name-label]]
-             [store :refer [->ItemId]]
              [debug :refer [simplify-for-print]]
              entity-impl
              [test-utils :refer [check any as-set]])
             (cosheet.server
              [item-render :refer [render-item-DOM-R
-                                  render-virtual-DOM
-                                  get-virtual-DOM-rendering-data]]
+                                  render-virtual-DOM]]
              [action-data :refer [default-get-action-data
                                   composed-get-action-data
                                   parallel-items-get-action-data

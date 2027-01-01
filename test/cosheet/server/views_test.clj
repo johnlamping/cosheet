@@ -2,8 +2,8 @@
   (:require [clojure.test :refer [deftest is]]
             (cosheet
              [store :refer [new-element-store new-mutable-store current-store
-                             make-item-id store-update!]]
-             [test-utils :refer [check]]
+                             make-item-id]]
+             [test-utils :refer [check any as-set]]
              [calculator :refer [make-calculator-data compute]]
              [task-queue :refer [make-priority-task-queue]]
              [map-reporter :refer [make-map-reporter]]

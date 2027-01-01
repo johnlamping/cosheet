@@ -4,15 +4,14 @@
             (cosheet
              [orderable :as orderable]
              [query :refer [matching-elements]]
-             [debug :refer [envs-to-trees simplify-for-print]]
+             [debug :refer [simplify-for-print]]
              [entity :refer [id->element id->object flip-id-direction
                              content name-label link-type object-type
                              make-tree-object make-tree-element
                              uniquely-identified-object?
-                             to-tree reverse?]]
+                             reverse?]]
              entity-impl
-             [store :refer [new-element-store get-new-object-id
-                            ->ItemId]]
+             [store :refer [new-element-store get-new-object-id]]
              store-impl
              mutable-store-impl
              [store-utils :refer [add-isolated-element add-element add-object

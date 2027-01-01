@@ -1,10 +1,9 @@
 (ns cosheet.server.order-utils-test
   (:require [clojure.test :refer [deftest is]]
             (cosheet
-             [entity :as entity :refer [id->entity all-elements content
+             [entity :as entity :refer [id->entity all-elements
                                         make-tree-element make-tree-object
-                                        make-conflux-tree-object make-tree-id
-                                        conflux-tree-object? tree-object?]]
+                                        make-conflux-tree-object make-tree-id]]
              [orderable :as orderable]
              [reporter :refer [reporter-value-or-invalid make-reporter invalid
                                set-value!]]
@@ -14,13 +13,12 @@
              entity-impl
              [query :refer [matching-elements]]
              query-impl
-             [store :refer [new-element-store new-mutable-store store-update!
-                            name-label-id]]
+             [store :refer [new-element-store new-mutable-store store-update!]]
              store-impl
              mutable-store-impl
-             [store-utils :refer [add-isolated-element add-element
+             [store-utils :refer [add-isolated-element
                                   link-type-object]]
-             [test-utils :refer [check]])
+             [test-utils :refer [check any as-set]])
             (cosheet.server
              [order-utils :refer :all]
              [model-utils :refer [remove-entity-by-id]]

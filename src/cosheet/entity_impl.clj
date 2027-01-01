@@ -2,7 +2,7 @@
   (:require (cosheet [store :refer [target-label->ids source-label->ids
                                      target->ids source->ids
                                      target-source->ids
-                                     id->source id->target
+                                     id->target
                                      id-endpoint->value
                                      item-id? link-id? object-id?
                                      mutable-store?

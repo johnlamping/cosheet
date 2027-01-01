@@ -4,13 +4,13 @@
             (cosheet
              [store :refer :all]
              [store-impl :refer :all]
-             [entity :refer [to-tree make-tree-object make-tree-element
-                             id->element id->object]]
+             [entity :refer [make-tree-object make-tree-element
+                             id->object]]
              entity-impl
              [utils :refer [pseudo-set-seq pseudo-set-contains?]]
              [canonical :refer [canonical-primitive-form]]
              [orderable :as orderable]
-             [test-utils :refer [check as-set]])
+             [test-utils :refer [check any as-set]])
             ))
 
 (defn make-object-id [n]

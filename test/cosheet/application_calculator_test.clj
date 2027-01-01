@@ -15,7 +15,7 @@
                       [reporter-macros :refer [app-R]]
                       [utils :refer :all]
                       [application-calculator :refer :all]
-                      [test-utils :refer [check any]]
+                      [test-utils :refer [check any as-set]]
                       [propagation-test-utils :refer [check-propagation]])
             ; :reload
             ))

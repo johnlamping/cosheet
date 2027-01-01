@@ -10,7 +10,7 @@
                                   add-link-type-object
                                   find-object-by-name
                                   link-type-object]]
-             [test-utils :refer [check any]])
+             [test-utils :refer [check any as-set]])
             (cosheet.server
              [order-utils :refer [ordered-entities]]
              [server-test-setup :refer [add-order-elements]])))

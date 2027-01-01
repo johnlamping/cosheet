@@ -10,18 +10,15 @@
                                            add-link-type-object]]
                       [entity :refer [to-tree id->element id->object content
                                       all-presumed-interned-in-different-store
-                                      all-elements label->elements
-                                      mutable-entity?
-                                      primitive? entity-key
+                                      all-elements
                                       make-tree-object make-tree-element
                                       make-conflux-tree-object make-tree-id
-                                      add-elements-to-entity
                                       link-type name-label]]
                       entity-impl
                       [query :as query :refer :all]
                       [debug :refer [envs-to-trees]]
                       [query-impl :refer [closest-template minimal-label?]]
-                      [test-utils :refer [check as-set]])
+                      [test-utils :refer [check any as-set]])
             (cosheet
              [test-setup :refer [cyclic-and-shared-a-b-stores]])
             ; :reload

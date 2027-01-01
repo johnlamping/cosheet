@@ -25,7 +25,7 @@
                      [calculator :refer [request compute make-calculator-data]]
                      [task-queue :refer [make-priority-task-queue]]
                      [canonical :refer [canonicalize]]
-                     [test-utils :refer [check as-set]])
+                     [test-utils :refer [check any as-set]])
             (cosheet
              [test-setup :refer [cyclic-and-shared-a-b-stores]])
             (cosheet.server

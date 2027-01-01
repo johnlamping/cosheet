@@ -10,8 +10,8 @@
                         update-to-invalid]]
     [store :refer [target-label->ids id->source ImmutableStore]]
     [entity :refer [content all-elements forward-elements entity-direction
-                    label->elements label->content content->elements
-                    id->entity object? element? tree-object?
+                    label->elements label->content
+                    id->entity element? tree-object?
                     make-tree-element make-tree-object-copying-id
                     identity-pre-fn
                     repetition-avoiding-threaded-traverse]]

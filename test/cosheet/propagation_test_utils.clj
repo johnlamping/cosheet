@@ -1,16 +1,14 @@
 (ns cosheet.propagation-test-utils
-  (:require [clojure.test :refer [deftest is]]
+  (:require [clojure.test :refer [is]]
             [clojure.pprint :refer [pprint]]
-            (cosheet [reporter :refer [reporter? reporter-valid? invalid
+            (cosheet [reporter :refer [reporter? reporter-valid?
                                         data-valid? same-state?
                                         reporter-data
-                                        data-value-or-invalid
                                         reporter-value-or-invalid
                                         universal-category]]
-                      [test-utils :refer [check any]]
+                      [test-utils :refer [check any as-set]]
                       [application-calculator
-                       :refer [copy-value-and-cleanup-callback
-                               null-callback]])
+                       :refer [null-callback]])
             ; :reload
             ))
 

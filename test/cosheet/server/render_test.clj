@@ -9,14 +9,13 @@
              [store-utils :refer [add-object]]
              [entity :refer [make-tree-object name-label]]
              store-impl
-             [reporter :refer [reporter-data reporter-value-or-invalid]]
+             [reporter :refer [reporter-data]]
              [calculator :refer [make-calculator-data computation-value]]
-             [task-queue :refer [make-priority-task-queue]]
-             [utils :refer [call-pseudo-closure]])
+             [task-queue :refer [make-priority-task-queue]])
             (cosheet.server
              [render :refer :all]
              [tabs-render :refer [render-tabs-DOM]]
-             [table-render :refer [render-table-DOM-R get-table-rendering-data]]
+             [table-render :refer [render-table-DOM-R]]
              [item-render :refer [render-item-DOM-R]]
              [action-data :refer [default-get-action-data
                                   get-id-action-data get-empty-action-data]]

@@ -5,53 +5,46 @@
                    extract-first]]
     [orderable :refer [initial split]]
     [reporter-macros :refer [let-R]]
-    [canonical :refer [canonicalize equivalent-primitives?]]
+    [canonical :refer [equivalent-primitives?]]
     [store :refer [new-element-store
                    update-source update-target id->source id->target
                    add-link remove-link declare-ephemeral-id
                    target->ids source->ids id-valid-link?
                    id-known-object?
-                   item-id? link-id? object-id? interned-object-id?
+                   item-id? link-id? object-id?
                    generic-primitive?
                    target-label->ids get-new-object-id]]
     [entity :refer [object?
-                    object-type-object? non-type-object? universal-object?
+                    object-type-object? universal-object?
                     uniquely-identified-object? interned-object?
                     id-identified-object?
-                    element? label-element? name-element? id->entity
-                    content all-elements forward-elements entity-direction
-                    reverse? reverse-id? store-item-id DirectedItemId
-                    make-reverse-item-id named-object? label-object?
+                    element? name-element? id->entity
+                    content all-elements forward-elements
+                    reverse? store-item-id DirectedItemId
+                    make-reverse-item-id label-object?
                     containing-elements replace-matching-contents
-                    link-type object-type name-label
+                    link-type name-label
                     content->elements label->elements label->element
-                    label->content
                     target-entity entity-key
                     make-tree-element make-tree-object primitive?
-                    make-tree-object-copying-id make-tree-id
-                    make-conflux-tree-object conflux-tree-object-id
-                    conflux-tree-object? non-conflux-tree-object?
-                    convert-unneeded-conflux-tree-objects
+                    make-tree-object-copying-id
                     identity-post-fn
-                    threaded-traverse
                     repetition-avoiding-threaded-traverse
                     add-elements-to-entity
                     entity-complexity stored-entity?
-                    tree-entity? presumed-interned-object?
+                    presumed-interned-object?
                     in-different-store]]
-    [store-utils :refer [add-element add-object add-isolated-element
+    [store-utils :refer [add-element add-object
                          update-directed-id-content-value
                          find-object-by-name add-universal-objects
                          link-type-object object-type-object]]
     [query :refer [matching-items
-                   make-not-query special-form? variable-query?
-                   variable-name variable-qualifier variable-reference
-                   make-variable-query
+                   special-form?
                    extended-by?]]
     [query-calculator :refer [matching-item-ids-R]])
    (cosheet.server
     [order-utils :refer [ordered-ids-R ordered-entities
-                         order-element-for-item furthest-item]]
+                         order-element-for-item]]
     [flavors :refer [semantic-element? orderable-entity? semantic-elements
                      internal-semantic-to-tree semantic-to-tree
                      selector? object-selector? reverse-selector?

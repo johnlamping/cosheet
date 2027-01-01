@@ -1,10 +1,9 @@
 (ns cosheet.server.hierarchy-test
-  (:require [clojure.test :refer [deftest is assert-expr do-report]]
+  (:require [clojure.test :refer [deftest is]]
             [clojure.data :refer [diff]]
             [clojure.pprint :refer [pprint]]
-            (cosheet [utils :refer [multiset-diff]]
-                      entity-impl
-                      [test-utils :refer [check]])
+            (cosheet entity-impl
+                      [test-utils :refer [check any as-set]])
             (cosheet.server [hierarchy :refer :all :as hierarchy]
                             [flavors :refer [forward-selector-mark]])
              ; :reload

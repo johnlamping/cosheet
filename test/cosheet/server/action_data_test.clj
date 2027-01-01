@@ -3,18 +3,16 @@
             [clojure.data :refer [diff]]
             [clojure.pprint :refer [pprint]]
             (cosheet [orderable :refer [split initial]]
-                     [entity :refer [id->entity id->object to-tree content
+                     [entity :refer [id->entity id->object content
                                      make-tree-object make-tree-element
                                      in-different-store
                                      make-reverse-item-id reverse-id?
                                      store-item-id]]
                       [store :refer [new-element-store ImmutableStore
-                                     id->target id->source object-id?
-                                     target-label->ids
-                                     get-new-object-id]] 
+                                     id->target id->source
+                                     target-label->ids]]
                       [store-utils :refer [add-element add-object
                                            add-isolated-element
-                                           add-object-type-object
                                            link-type-object]]
                       [query :refer [matching-elements]]
                       [debug :refer [simplify-for-print]]
@@ -25,7 +23,6 @@
                              [flavors :refer [semantic-to-tree
                                               semantic-elements
                                               mark-template-as-selector]]
-                             [server-test-setup :refer [add-order-elements]]
                              [render-utils :refer [make-sequential-template]])
             ; :reload
             ))

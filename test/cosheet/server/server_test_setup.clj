@@ -1,12 +1,8 @@
 (ns cosheet.server.server-test-setup
   (:require (cosheet
              [orderable :refer [split initial]]
-             [reporter :refer [reporter-value-or-invalid]]
-             [calculator :refer [make-calculator-data computation-value
-                                 request compute]]
+             [calculator :refer [make-calculator-data computation-value]]
              [task-queue :refer [make-priority-task-queue]]
-             [store :refer [new-element-store new-mutable-store
-                            add-link get-new-object-id]]
              [entity :refer [content all-elements entity-direction
                              element? object? tree-object? interned-object?
                              make-tree-element make-tree-object-copying-id

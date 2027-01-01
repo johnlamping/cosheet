@@ -2,7 +2,7 @@
   (:require (cosheet [calculator :refer [current-value]]
                       [category-change-calculator :refer [category-change-R]]
                       [reporter-macros :refer [let-R]]
-                      [store :refer [link-id? object-id? item-id?
+                      [store :refer [link-id? object-id?
                                      id->string generic-primitive?
                                      ;; These are used by entity_impl.clj
                                      ;; when it is working in our namespace.

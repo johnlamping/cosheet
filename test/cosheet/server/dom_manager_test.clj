@@ -7,7 +7,7 @@
             (cosheet
              [debug :refer [simplify-for-print]]
              orderable
-             [utils :refer [dissoc-in with-latest-value swap-control-return!
+             [utils :refer [with-latest-value swap-control-return!
                             swap-and-act! swap-and-act-control-return!]]
              [test-utils :refer [check any as-set]]
              [reporter :as reporter :refer [make-reporter set-value!

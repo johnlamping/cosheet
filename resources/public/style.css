@@ -91,7 +91,7 @@
     --border-color: hsl(0, 0%, 80%);           /* default border/shadow gray */
     --border-color-dark: hsl(0, 0%, 75%);      /* stronger border (toolbar, tools, batch) */
     --border-color-darker: hsl(0, 0%, 60%);    /* row condition and column header frame */
-    --query-text-color: hsl(0, 0%, 45%);       /* query contents */
+    --query-text-color: hsl(0, 0%, 40%);       /* query contents */
     --bg-subtle: hsl(0, 0%, 95%);              /* empty cells, virtual tabs, tool buttons */
     --bg-toolbar: hsl(0, 0%, 97%);             /* toolbar and hovered-tool background */
     --tooltip-bg: hsl(0, 0%, 40%);             /* tooltip background */
@@ -802,6 +802,7 @@ body {
 .table > .query-condition .content-text, .table-header .content-text {
     font-weight: 600;
     color: var(--query-text-color);
+    text-shadow: 1px 1px 1px hsl(0, 0%, 80%);
 }
 
 /* Merge the border of the wrapped element with the query-holder border. */
@@ -835,6 +836,12 @@ body {
         padding-right: var(--bw);
         z-index: 1;
         box-shadow: 3px 2px 5px 0px grey;
+
+        /* The headers end at the frame's bottom line, rather than
+           overlapping it. */
+        & > .column-header {
+            margin-bottom: 0px;
+        }
     }
 }
 
@@ -1070,7 +1077,7 @@ body {
 .popup {
     display: none;
     position: fixed;  /* Needed to be able to find the anchor. */
-    z-index: 1; /* To make it go in front */
+    z-index: 3; /* In front of everything, including the row condition. */
 
     &.active {
         display: block;

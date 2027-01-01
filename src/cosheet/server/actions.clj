@@ -51,7 +51,7 @@
                          update-add-element-with-order-and-ephemeral
                          get-or-make-ordered-object-by-name
                          adjust-flavors-and-create-entity merge-objects
-                         update-add-object-with-order remove-entity-by-id
+                         remove-entity-by-id
                          reverse-transparency-direction
                          remove-stale-transparency
                          remove-stale-holder-transparency merge-element-lists
@@ -634,8 +634,7 @@
   "Get the subject's content, and remove any name marks it had, It the
   content was a name, get or make an object with that name. If it
   wasn't a name, make a new object holding an element with the
-  content. Then set the subject's content to the object.  Return the
-  updated store and the id of the object."
+  content. Return the updated store and the id of the object."
   [store subject-id]
   (let [subject (id->entity subject-id store)
         current (content subject)
@@ -644,15 +643,9 @@
         object-template (make-tree-object
                          [(if (seq name-marks)
                             `(~current (~name-label))
-                            current)])
-        order-element (order-element-for-item subject store)
-        [store object-id remainder] (update-add-object-with-order
-                                     store object-template
-                                     (content order-element) :after false)
-        store (-> store
-                  (update-source (:item-id order-element) remainder)
-                  (update-directed-id-content-value subject-id object-id))]
-    [store object-id]))
+                            current)])]
+    (adjust-flavors-and-create-entity object-template subject-id subject-id
+                                      :after false store)))
 
 (defn do-make-object
   "Set the content(s) of the subject element(s) to object(s). Does

@@ -838,9 +838,22 @@
     (is (id-known-object? new-store new-content-id))
     ;; The old content moved into it.
     (is (seq (matching-elements 45 (id->entity new-content-id new-store))))
+    ;; Joe is not a selector, so the element becomes transparent.
+    (is (transparent? (id->entity (:item-id joe-age) new-store)))
     ;; The new content is queued to be selected.
     (is (check (:ephemeral-data new-store)
                {:following-selection-by-ids [nil [new-content-id]]})))
+  ;; Jane is a selector, so the new object and its element are
+  ;; selectors, and the subject does not become transparent.
+  (let [new-store (do-make-object store
+                                 (assoc stub-args
+                                        :subject-ids [(:item-id jane-female)]
+                                        :template 'anything))
+        new-object (id->object (id->source new-store (:item-id jane-female))
+                               new-store)]
+    (is (object-selector? new-object))
+    (is (forward-selector? (first (matching-elements "female" new-object))))
+    (is (not (transparent? (id->entity (:item-id jane-female) new-store)))))
   ;; Does nothing when the content is a name.
   (let [age-name (first (label->elements age-label name-label))]
     (assert (= (content age-name) "age"))

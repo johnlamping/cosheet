@@ -1,9 +1,9 @@
 (ns cosheet.application-calculator
   (:require (cosheet [reporter :refer [make-reporter
-                                        reporter? reporter-valid? data-valid? invalid
-                                        reporter-data data-value-or-invalid
-                                        set-attendee! set-attendee-and-call!
-                                        remove-attendee!
+                                        reporter? reporter-valid? data-valid?
+                                        invalid reporter-data
+                                        data-value-or-invalid set-attendee!
+                                        set-attendee-and-call! remove-attendee!
                                         data-attended?]]
                       [calculator :refer [propagate-calculator-data!
                                           modify-and-act! update-to-invalid

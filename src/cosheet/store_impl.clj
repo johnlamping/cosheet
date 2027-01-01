@@ -509,7 +509,8 @@
       ;; whose source is that target a label. So we need to re-index
       ;; all such links when a typing link changes.
       (let [typing-source? #{link-type-id object-type-id}
-            target-if-affected ; Return [target] if whether it's a label changes.
+            ;; Return [target] if it becomes a label or stops being one.
+            target-if-affected
             (fn [s] (let [target (id->target s id)]
                       (when (and (typing-source? (id->source s id))
                                  (object-id? target)

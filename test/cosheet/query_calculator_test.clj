@@ -10,8 +10,8 @@
                       [store-utils :refer [add-isolated-element add-element]]
                       [task-queue :refer [make-priority-task-queue]]
                       [reporter :refer [set-calculator-data!
-                                        set-attendee-and-call!
-                                        reporter-value-or-invalid reporter-valid?]]
+                                        set-attendee-and-call! reporter-valid?
+                                        reporter-value-or-invalid]]
                       [calculator :refer [make-calculator-data compute]]
                       [query :refer [make-variable-query]]
                       [query-calculator :refer [matching-item-ids-R]]

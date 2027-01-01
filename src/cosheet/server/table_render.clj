@@ -292,8 +292,9 @@
           spec (-> specification
                    transform-specification-for-elements
                    (assoc :template (fixed-term-to-template query)))
-          non-virtual-spec (assoc spec :get-do-batch-edit-action-data
-                                  get-table-cell-item-do-batch-edit-action-data)]
+          non-virtual-spec
+          (assoc spec :get-do-batch-edit-action-data
+                 get-table-cell-item-do-batch-edit-action-data)]
       (if (empty? entities)
         ;; TODO: Get our left neighbor as an arg, and pass it
         ;; in the sibling for the virtual dom.

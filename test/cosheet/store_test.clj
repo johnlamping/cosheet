@@ -538,7 +538,8 @@
                [1 [(make-link-id 4)] true]))
     (is (check (candidate-matching-ids-and-estimate test-store '(nil "Foo"))
                [2 [(make-link-id 1)] true]))
-    (is (check (candidate-matching-ids-and-estimate test-store `(~obj-2 :foo-keyword))
+    (is (check (candidate-matching-ids-and-estimate
+                test-store `(~obj-2 :foo-keyword))
                [1 [(make-link-id 3)] true]))
     (is (check (candidate-matching-ids-and-estimate test-store '(0 "Foo"))
                [0 [] false]))

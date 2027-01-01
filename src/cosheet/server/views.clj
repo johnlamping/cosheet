@@ -66,8 +66,10 @@
         [:h3 "Create New File"]
         [:form {:action (str servlet-path "/") :method "POST"}
            ;(util/anti-forgery-field) ; prevents cross-site scripting attacks
-           [:p " New file: " [:input {:type "text" :name "filename"}] [:input {:type "submit" :value "Create"}]]]
-        [:p (if (isAdmin user-id) [:a {:href (str servlet-path "/admin")} "Add/Disable Users"])]
+           [:p " New file: " [:input {:type "text" :name "filename"}]
+            [:input {:type "submit" :value "Create"}]]]
+        [:p (if (isAdmin user-id)
+              [:a {:href (str servlet-path "/admin")} "Add/Disable Users"])]
         [:a {:href (str servlet-path "/logout")} "Logout"]
       ])
   ))

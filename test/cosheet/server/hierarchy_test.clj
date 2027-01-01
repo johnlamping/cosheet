@@ -367,7 +367,9 @@
                               :properties {}
                               :leaves [:l :m ]}]})
              [:i
-              {::hierarchy/hierarchy-node true :properties {:c 1} :leaves [:j :k]}
+              {::hierarchy/hierarchy-node true
+               :properties {:c 1}
+               :leaves [:j :k]}
               :l :m]))
   (is (check (hierarchy-node-next-level :foo)
              [:foo])))

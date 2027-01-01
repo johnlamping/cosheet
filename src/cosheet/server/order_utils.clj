@@ -91,7 +91,8 @@
     (when (data-attended? data)
       (with-latest-value [immutable-ids (reporter-value-or-invalid (:ids data))]
         (when (reporter-valid? immutable-ids)
-          (with-latest-value [immutable-store (reporter-value-or-invalid (:store data))]
+          (with-latest-value [immutable-store (reporter-value-or-invalid
+                                               (:store data))]
             (let [immutable-ids (seq immutable-ids)
                   order-ids (map #(first (target-label->ids
                                           immutable-store % :order))

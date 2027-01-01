@@ -401,8 +401,9 @@
                         :class "link-type with-children"}]
            [:div {:class "column-header-sequence"}
             ;; A column with only a virtual label
-            [:div {:class (str "link-type label-wrapping-elements virtual-wrapper"
-                               " merge-with-parent column-header leaf")}
+            [:div {:class
+                   (str "link-type label-wrapping-elements virtual-wrapper"
+                        " merge-with-parent column-header leaf")}
              [:component
               {:column-ids [c2-id]
                :competing-ids [c3-id]
@@ -441,8 +442,9 @@
               :element-ids-to-exclude #{c3-name-id}
               :class "column-header leaf"}]
             ;; A column with only a virtual label
-            [:div {:class (str "link-type label-wrapping-elements virtual-wrapper"
-                               " merge-with-parent column-header leaf")}
+            [:div {:class
+                   (str "link-type label-wrapping-elements virtual-wrapper"
+                        " merge-with-parent column-header leaf")}
              [:component
               {:column-ids [c4-id]
                :competing-ids [c3-id]

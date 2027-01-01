@@ -59,7 +59,8 @@
 (def label-object-template (ensure-label-object 'anything :link-type))
 (def label-template `(~label-object-template))
 (def virtual-label-template (replace-final-label-content 'anything 'anything))
-(def object-type-label-object-template (ensure-label-object 'anything :object-type))
+(def object-type-label-object-template
+  (ensure-label-object 'anything :object-type))
 (def object-type-virtual-label-template
   (replace-final-label-content `(~object-type-label-object-template)
                                'anything))
@@ -405,7 +406,8 @@
           {:template 'anything :width 0.8} :object-type)
          [:div {:class "label-wrapping-elements object-type"}
           [:component {:template object-type-virtual-label-template
-                       :virtual-object-reference-template object-type-label-object-template
+                       :virtual-object-reference-template
+                       object-type-label-object-template
                        :width 0.8
                        :relative-id :must-shown-virtual-label
                        :class "object-type"
@@ -418,7 +420,8 @@
                   "horizontal-labels-element virtual-wrapper narrow"}
             [:component {:width 0.8
                          :template virtual-label-template
-                         :virtual-object-reference-template label-object-template
+                         :virtual-object-reference-template
+                         label-object-template
                          :relative-id [sally-id :virtual-label]
                          :parallel-ids [sally-id]
                          :get-action-data [(comp-AD)
@@ -841,12 +844,14 @@
                                  :class "element")
                           store)]
     (is (check dom
-               [:div {:class "label-wrapping-elements object-type object element"}
+               [:div {:class
+                      "label-wrapping-elements object-type object element"}
                 ;; With no labels, the object gets a virtual (object-type)
                 ;; label.
                 [:component
                  {:template object-type-virtual-label-template
-                  :virtual-object-reference-template object-type-label-object-template
+                  :virtual-object-reference-template
+                  object-type-label-object-template
                   :width 1.5
                   :relative-id :virtual-label
                   :class "object-type"
@@ -996,12 +1001,14 @@
                                  :class "element")
                           store)]
     (is (check dom
-               [:div {:class "label-wrapping-elements object-type object element"}
+               [:div {:class
+                      "label-wrapping-elements object-type object element"}
                 ;; With no labels, the object gets a virtual (object-type)
                 ;; label.
                 [:component
                  {:template object-type-virtual-label-template
-                  :virtual-object-reference-template object-type-label-object-template
+                  :virtual-object-reference-template
+                  object-type-label-object-template
                   :width 1.5
                   :relative-id :virtual-label
                   :class "object-type"
@@ -1061,7 +1068,8 @@
                                  :object-ids-to-contract #{obj-id})
                           store)]
     (is (check dom
-               [:div {:class "label-wrapping-elements object-type object element"}
+               [:div {:class
+                      "label-wrapping-elements object-type object element"}
                 ;; The simple label is shown. The complex label, which
                 ;; itself has another element, is dropped.
                 [:component
@@ -1291,7 +1299,8 @@
                                    " virtual-wrapper narrow")}
                  [:component {:width 0.9
                               :template virtual-label-template
-                              :virtual-object-reference-template label-object-template
+                              :virtual-object-reference-template
+                              label-object-template
                               :parallel-ids [(:element-3-id ids)]
                               :get-action-data [(comp-AD)
                                                 [(parallel-AD) (item-AD)]
@@ -1348,10 +1357,12 @@
                         :get-action-data (pass-AD)}]
            [:div {:class "vertical-stack"}
             [:div {:class "horizontal-labels-element link-type wide"}
-             [:div {:class "link-type horizontal-header top-border bottom-border"}
+             [:div {:class
+                    "link-type horizontal-header top-border bottom-border"}
               [:component {:width 0.375
                            :template virtual-label-template
-                           :virtual-object-reference-template label-object-template
+                           :virtual-object-reference-template
+                           label-object-template
                            :relative-id [id1 :virtual-label]
                            :parallel-ids [id1]
                            :get-action-data [(comp-AD)
@@ -1368,10 +1379,12 @@
                           :complete-entity true
                           :get-action-data (default-AD)}]]
             [:div {:class "horizontal-labels-element link-type wide"}
-             [:div {:class "link-type horizontal-header top-border bottom-border"}
+             [:div {:class
+                    "link-type horizontal-header top-border bottom-border"}
               [:component {:width 0.375
                            :template virtual-label-template
-                           :virtual-object-reference-template label-object-template
+                           :virtual-object-reference-template
+                           label-object-template
                            :relative-id [id2 :virtual-label]
                            :parallel-ids [id2]
                            :get-action-data [(comp-AD)
@@ -1458,7 +1471,8 @@
                        :get-action-data (pass-AD)}]
           [:div {:class "vertical-stack"}
            [:div {:class "horizontal-labels-element link-type wide"}
-            [:div {:class "link-type horizontal-header top-border bottom-border"}
+            [:div {:class
+                   "link-type horizontal-header top-border bottom-border"}
              [:component {:width 0.375
                           :template label-template
                           :parallel-ids [(:element-0-id ids)]
@@ -1494,7 +1508,8 @@
                          :get-action-data (virt-AD)}]]
            [:div {:class "horizontal-labels-element link-type wide"}
             [:div {:class "link-type horizontal-header indent"}
-             [:div {:class "link-type horizontal-header top-border bottom-border"}
+             [:div {:class
+                    "link-type horizontal-header top-border bottom-border"}
               [:component {:width 0.375
                            :template label-template
                            :parallel-ids [(:element-1-id ids)]
@@ -1514,7 +1529,8 @@
                          :get-action-data (default-AD)}]]
            [:div {:class "horizontal-labels-element link-type wide"}
             [:div {:class "link-type horizontal-header indent bottom-border"}
-             [:div {:class "link-type horizontal-header top-border bottom-border"}
+             [:div {:class
+                    "link-type horizontal-header top-border bottom-border"}
               [:component {:width 0.375
                            :template label-template
                            :parallel-ids [(:element-2-id ids)]
@@ -1534,10 +1550,12 @@
                           :render-dom render-item-DOM-R
                           :get-action-data (default-AD)}]]]
            [:div {:class "horizontal-labels-element link-type wide"}
-            [:div {:class "link-type horizontal-header top-border bottom-border"}
+            [:div {:class
+                   "link-type horizontal-header top-border bottom-border"}
              [:component {:width 0.375
                           :template virtual-label-template
-                          :virtual-object-reference-template label-object-template
+                          :virtual-object-reference-template
+                          label-object-template
                           :relative-id [(:element-3-id ids) :virtual-label]
                           :parallel-ids [(:element-3-id ids)]
                           :virtual true

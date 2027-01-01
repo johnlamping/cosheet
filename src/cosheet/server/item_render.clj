@@ -1048,9 +1048,10 @@
                         (not top-level)
                         (add-attributes {:class "merge-with-parent"}))]
         (assert leaf leaf)
-        [:div {:class (cond-> "link-type label-wrapping-elements virtual-wrapper"
-                        (not top-level)
-                        (str " merge-with-parent"))}
+        [:div {:class
+               (cond-> "link-type label-wrapping-elements virtual-wrapper"
+                 (not top-level)
+                 (str " merge-with-parent"))}
          label-dom
          [:div {:class "wrapped-elements link-type"} leaf-component]])
       

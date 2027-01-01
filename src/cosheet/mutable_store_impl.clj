@@ -249,7 +249,8 @@
   (let [{:keys [history future
                 current-significant modified-ids-to-current-significant]} state
         [[fut-modified fut-store] & remaining-future] future
-        all-modified (union-seqs modified-ids-to-current-significant fut-modified)]
+        all-modified (union-seqs modified-ids-to-current-significant
+                                 fut-modified)]
     [(assoc state
             :value fut-store
             :future remaining-future

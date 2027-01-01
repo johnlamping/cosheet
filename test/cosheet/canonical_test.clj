@@ -211,14 +211,16 @@
        (canonicalize '("joe" "b" ("name" "c" "e") ("name" "c")))))
   (is (not (canonical-extended-by?
             (canonicalize
-             [:object "joe" '((:reverse [:object "name"]) "e" "c") '("name" "c") "b"])
+             [:object
+              "joe" '((:reverse [:object "name"]) "e" "c") '("name" "c") "b"])
             (canonicalize '("joe" "a" "b" ("name" "c" "e") ("name" "c"))))))
   (is (canonical-extended-by?
        (canonicalize
         [:object "joe" '((:reverse [:object "name"]) "e" "c") '("name" "c")
          "b"])
        (canonicalize
-        [:object "joe" "a" "b" '((:reverse [:object "name"]) "c" "e") '("name" "c")])))
+        [:object
+         "joe" "a" "b" '((:reverse [:object "name"]) "c" "e") '("name" "c")])))
   (is (canonical-extended-by?
        (canonicalize '("joe" ((:forward "name") "e" "c") ("name" "c") "b"))
        (canonicalize '("joe" "a" "b" ("name" "c" "e") ("name" "c")))))
@@ -273,10 +275,12 @@
 (deftest canonical-have-common-elaboration?-test
   (is (canonical-have-common-elaboration? (canonicalize '("joe" "a"))
                                           (canonicalize '("joe" "b"))))
-  (is (not (canonical-have-common-elaboration? (canonicalize '("joe" "a"))
-                                               (canonicalize '((:reverse [:object "joe"]) "b")))))
-  (is (canonical-have-common-elaboration? (canonicalize '((:reverse [:object "joe"]) "a"))
-                                          (canonicalize '((:reverse [:object "joe"]) "b"))))
+  (is (not (canonical-have-common-elaboration?
+            (canonicalize '("joe" "a"))
+            (canonicalize '((:reverse [:object "joe"]) "b")))))
+  (is (canonical-have-common-elaboration?
+       (canonicalize '((:reverse [:object "joe"]) "a"))
+       (canonicalize '((:reverse [:object "joe"]) "b"))))
   (is (canonical-have-common-elaboration? (canonicalize '(nil "a"))
                                           (canonicalize '("joe" "b"))))
   (is (canonical-have-common-elaboration? (canonicalize '("joe" "a"))

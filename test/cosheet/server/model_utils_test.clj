@@ -132,7 +132,8 @@
     (is (check
          (object-semantic-to-tree joe)
          ;; We can't be sure of the order of elements.
-         (as-set (all-presumed-interned-in-different-store named-joe-list store))))))
+         (as-set (all-presumed-interned-in-different-store
+                  named-joe-list store))))))
 
 (deftest remove-stale-transparency-test
   (let [s0 (add-universal-objects (new-element-store))

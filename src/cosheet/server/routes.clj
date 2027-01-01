@@ -15,7 +15,8 @@
              [db :refer [get-user-pwdhash]])
             [buddy.auth :refer [authenticated? throw-unauthorized]]
             [buddy.auth.backends.session :refer [session-backend]]
-            [buddy.auth.middleware :refer [wrap-authentication wrap-authorization]]
+            [buddy.auth.middleware :refer [wrap-authentication
+                                           wrap-authorization]]
             [buddy.hashers :as hashers]
 
             [ring.util.response :refer [response redirect]]
@@ -192,7 +193,8 @@
   (GET "/admin" [] get-admin)
   (POST "/admin" [] post-admin)
   ;; TODO, should be PUT or POST, but temp hack for now
-  (GET "/admin/delete/:username" [username :as request] (delete-user request username))
+  (GET "/admin/delete/:username" [username :as request]
+    (delete-user request username))
   (route/resources "/")
   (route/not-found "Page not found"))
 
@@ -216,7 +218,8 @@
         ;; request, ask the client to do a reload, which we can
         ;; redirect to the login page.
         (response {:reload true})
-        (redirect (secure-url request (format "/login?next=%s" current-url)))))))
+        (redirect (secure-url
+                   request (format "/login?next=%s" current-url)))))))
 
 ;; Create an instance of auth backend.
 

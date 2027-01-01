@@ -23,7 +23,8 @@
         rc (map-reporter-get ms :c)
         history (atom [])
         callback (fn [& {:keys [key reporter]}]
-                   (swap! history #(conj % [key (reporter-value-or-invalid reporter)])))
+                   (swap! history
+                          conj [key (reporter-value-or-invalid reporter)]))
         reset-history! (fn [] (swap! history (fn [_] [])))]
     (is (= (map-reporter-get-current ms :a) 1))
     (propagate-calculator-data! ra cd)

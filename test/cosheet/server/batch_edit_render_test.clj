@@ -3,7 +3,8 @@
             [clojure.pprint :refer [pprint]]
             (cosheet
              [orderable :as orderable]
-             [reporter :refer [make-reporter set-value! reporter-value-or-invalid]]
+             [reporter :refer [make-reporter set-value!
+                               reporter-value-or-invalid]]
              [task-queue :refer [make-priority-task-queue]]
              [calculator :refer [make-calculator-data request compute]]
              [store :refer [new-element-store new-mutable-store store-reset!
@@ -148,7 +149,8 @@
 ;;; !!! use it any more, fix this test and reenable it.
 (comment
   (deftest render-batch-count-DOM-test
-    (let [dom (run-data-getter-and-renderer (second (batch-count-component q1)) s)]
+    (let [dom (run-data-getter-and-renderer
+               (second (batch-count-component q1)) s)]
       (is (check dom
                  [:div {:class "batch-query-match-counts"}
                   "2 row matches.  1 table matches."])))))

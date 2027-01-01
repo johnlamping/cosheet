@@ -22,7 +22,8 @@
   [item-id following-ids select-ids & [initial-following-selection]]
   (let [base-store (assoc (new-element-store)
                           :ephemeral-data
-                          (cond-> {:following-selection-by-ids [nil following-ids]}
+                          (cond-> {:following-selection-by-ids
+                                   [nil following-ids]}
                             initial-following-selection
                             (assoc :following-selection
                                    initial-following-selection)))

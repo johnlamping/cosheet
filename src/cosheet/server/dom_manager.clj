@@ -1324,7 +1324,8 @@
                            (update component-data :dom-version
                                    #(or % starting-dom-version)))))
                 (let [dom (prepare-dom-for-client component)
-                      monitored (component-is-monitored? component monitored-ids)]
+                      monitored (component-is-monitored?
+                                 component monitored-ids)]
                   (recur
                    ;; The dom might be temporarily invalid. (It can't
                    ;; be permanently disabled, as disabling removes it

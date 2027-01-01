@@ -4,7 +4,8 @@
             (cosheet [task-queue :refer [make-priority-task-queue]]
                       [reporter  :refer [make-reporter
                                          reporter-value-or-invalid reporter-data
-                                         set-value! change-value! reporter-valid?]]
+                                         set-value! change-value!
+                                         reporter-valid?]]
                       [calculator :refer [make-calculator-data
                                           compute request unrequest]]
                       [utils :refer :all]

@@ -11,7 +11,8 @@
                             swap-and-act! swap-and-act-control-return!]]
              [test-utils :refer [check any as-set]]
              [reporter :as reporter :refer [make-reporter set-value!
-                                            reporter-data reporter-value-or-invalid
+                                            reporter-data
+                                            reporter-value-or-invalid
                                             reporter-value-when-valid
                                             reporter-atom data-attended?]]
              [calculator :as calculator :refer [make-calculator-data compute
@@ -924,7 +925,8 @@
                                   ;; Here, a non-elided subcomponent.
                                   [:div [:component
                                          {:relative-id id3
-                                          :get-action-data default-get-action-data
+                                          :get-action-data
+                                          default-get-action-data
                                           :render-dom (make-fixed-dom-renderer
                                                        [:div 3])}]])}])
       :get-action-data [(fn [s c a i extra]

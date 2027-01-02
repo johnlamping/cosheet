@@ -54,7 +54,7 @@
                                   tab-query tab-topic
                                   add-at-end-of-tabs
                                   tab-object-template table-object-template
-                                  table-row-condition-id
+                                  table-row-condition-id column-header-template
                                   table-column-headers-id starting-store]]
              [flavors :refer [entity->canonical-semantic semantic-elements
                               semantic-to-tree object-semantic-to-tree
@@ -222,6 +222,27 @@
                                          :from "45" :to ""))]
     (is (= (id->source new-store (:item-id jane-age))
            'anything)))
+  ;; A blank set into new subjects keeps them, with the blank content
+  ;; appropriate to whether each is a selector, even though the blank
+  ;; matches what the client showed.
+  (let [[s1 [joe-elem-id jane-elem-id]]
+        (create-possible-selector-entities
+         `(~'anything) [joe-id jane-id] [joe-id jane-id] :after false store)
+        new-store (do-set-content s1 (assoc stub-args
+                                            :subject-ids [joe-elem-id
+                                                          jane-elem-id]
+                                            :from "" :to "  "
+                                            :new-subjects true))]
+    (is (= (id->source new-store joe-elem-id) 'nothing))
+    (is (= (id->source new-store jane-elem-id) 'anything))
+    (is (check (:ephemeral-data new-store)
+               {:following-selection-by-ids
+                [nil [joe-elem-id jane-elem-id]]}))
+    ;; Without new subjects, the same blank is no change.
+    (is (nil? (do-set-content s1 (assoc stub-args
+                                        :subject-ids [joe-elem-id
+                                                      jane-elem-id]
+                                        :from "" :to "  ")))))
   ;; Text set into a reverse element makes an object to hold it.
   (let [[empty-reverse-link-store link-id]
         (add-element store joe-id
@@ -506,7 +527,19 @@
                store {:subject-ids [(:item-id joe-age)]
                       :from "45" :to "x"
                       :component (atom {:id->subcomponent
-                                        {:sub (atom {})}})})))))
+                                        {:sub (atom {})}})}))))
+  ;; A column header just created from a virtual is not kept if its
+  ;; content leaves it vacuous, but is kept with other content.
+  (let [[s1 [header-id]] (create-possible-selector-entities
+                          column-header-template [headers-id]
+                          [(last header-ids)] :after false store)
+        set-header (fn [to]
+                     (do-set-content s1 (assoc stub-args
+                                               :subject-ids [header-id]
+                                               :from "" :to to
+                                               :new-subjects true)))]
+    (is (nil? (set-header "")))
+    (is (= (id->source (set-header "x") header-id) "x"))))
 
 (deftest do-set-content-named-object-test
   ;; This tests the whole path from rendering dom, getting its action data,
@@ -609,7 +642,19 @@
       (is (= (id->source new-store fred-holder-id) new-object-id))
       (is (check (map semantic-to-tree (semantic-elements new-object))
                  (as-set [`("Bob" (~(in-different-store name-label new-store)))
-                          '("foo")]))))))
+                          '("foo")]))))
+
+    ;; Test changing to a blank name. The new object gets just the
+    ;; template's one blank name, rather than a second one.
+    (let [[new-store for-client] (run-set-name "Fred" "" `(~foo-template))
+          [_ [new-name-id]] (:following-selection-by-ids
+                             (:ephemeral-data new-store))
+          new-object-id (id->target new-store new-name-id)
+          new-object (id->entity new-object-id new-store)
+          new-name-label (in-different-store name-label new-store)]
+      (is (= (id->source new-store fred-holder-id) new-object-id))
+      (is (check (map semantic-to-tree (semantic-elements new-object))
+                 (as-set [`(~'nothing (~new-name-label)) '("foo")]))))))
 
 (deftest do-add-twin-test
   (let [new-store (do-add-twin store

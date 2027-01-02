@@ -5,7 +5,7 @@
    ;; Note: We seem to have to declare any closure packages used by
    ;; our libraries in order for them to be visible to Chrome.
    [cosheet.client-utils :refer [component components add-pending-clean]]
-   [cosheet.dom-utils :refer [is-immutable?
+   [cosheet.dom-utils :refer [is-immutable? is-virtual?
                                find-selectable
                                dom-text find-ancestor-with-class
                                next-mutable-selectable]]
@@ -23,18 +23,30 @@
 
 (reset! components {"root" (reagent.core/atom [:div {:id "root" :version 0}])})
 
+(defn request-set-content
+  "Ask the server to set the target's content to value, telling it
+  what the target showed, so it can check that nothing has changed."
+  [target old-value value]
+  (.log js/console (str "storing " value
+                        " into " (.-id target)))
+  (request-action
+   [:set-content (.-id target) :from old-value :to value]))
+
 (defn store-edit-field
-  []
-  (let [target @edit-field-open-on]
-    (when target
-      (let [edit-input (js/document.getElementById "edit-input")
-            value (.-value edit-input)
-            old-value (dom-text target)]
-        (when (not= value old-value)
-          (.log js/console (str "storing " value
-                                " into " (.-id target)))
-          (request-action
-           [:set-content (.-id target) :from old-value :to value]))))))
+  "Store the edit field's value if it differs from what its target
+  shows. When always-store-in-virtual is true, also store an unchanged
+  value into a virtual target, since even a blank asks for the virtual
+  to be created."
+  ([] (store-edit-field false))
+  ([always-store-in-virtual]
+   (let [target @edit-field-open-on]
+     (when target
+       (let [edit-input (js/document.getElementById "edit-input")
+             value (.-value edit-input)
+             old-value (dom-text target)]
+         (when (or (not= value old-value)
+                   (and always-store-in-virtual (is-virtual? target)))
+           (request-set-content target old-value value)))))))
 
 (defn store-and-close-popups
   "Store the edit field, and close the popups."
@@ -256,7 +268,16 @@
           (open-edit-field @selected (str (.-charCode event)))))
       (case key
         "Escape" (close-popups)
-        "Enter" (store-and-close-popups)
+        "Enter" (if @edit-field-open-on
+                  (do (store-edit-field true)
+                      (close-popups))
+                  (do (close-popups)
+                      ;; Enter at a virtual asks for it to be created,
+                      ;; even with no content.
+                      (when-let [selection @selected]
+                        (when (and (is-virtual? selection)
+                                   (not (is-immutable? selection)))
+                          (request-set-content selection "" "")))))
         "Delete" (when (and @selected
                             (not @edit-field-open-on))
                    (.log js/console (str [:delete]))

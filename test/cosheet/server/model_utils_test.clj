@@ -1126,9 +1126,8 @@
     (is (not (column-header-problem column)))
     (is (column-header-problem (in-different-store column bad-store)))
     (is (not (column-header-problem (in-different-store column good-store))))
-    (is (= (abandon-problem-changes store bad-store (:item-id column))
-           store))
-    (is (= (abandon-problem-changes bad-store good-store (:item-id column))
+    (is (nil? (abandon-problem-changes bad-store (:item-id column))))
+    (is (= (abandon-problem-changes good-store (:item-id column))
            good-store))))
 
 (deftest remove-entity-by-id-test

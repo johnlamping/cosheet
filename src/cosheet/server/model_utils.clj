@@ -580,8 +580,8 @@
                          store (vals holders-by-root))
               new-store (remove-unsupported-objects new-store [object-id])]
           (reduce (fn [new-store holder]
-                    (abandon-problem-changes
-                     store new-store (:item-id holder)))
+                    (or (abandon-problem-changes new-store (:item-id holder))
+                        store))
                   new-store holders))
         store))))
 
@@ -1318,19 +1318,18 @@
              (containing-elements entity))))
 
 (defn abandon-problem-changes
-  "Given an old store, a new store, both immutable, and an id where
-   changes were made, return the new store if the changes don't have any
-   problems, otherwise the old store."
-  [old-store new-store id]
-  (if (and (satisfies? DirectedItemId id)
-           ;; No matter which orientation the id has, we examine the
-           ;; forward orientation of the underlying link.
-           (let [revised-entity (id->entity (store-item-id id) new-store)]
-             (or (column-header-problem revised-entity)
-                 (column-header-problem (target-entity revised-entity))
-                 (row-condition-problem (target-entity revised-entity)))))
-    old-store
-    new-store))
+  "Given an immutable store and an id where changes were made, return
+   the store if the changes don't have any problems, otherwise nil."
+  [store id]
+  (when-not (and (satisfies? DirectedItemId id)
+                 ;; No matter which orientation the id has, we examine
+                 ;; the forward orientation of the underlying link.
+                 (let [revised-entity (id->entity (store-item-id id) store)]
+                   (or (column-header-problem revised-entity)
+                       (column-header-problem (target-entity revised-entity))
+                       (row-condition-problem
+                        (target-entity revised-entity)))))
+    store))
 
 ;;; CSV file importing
 

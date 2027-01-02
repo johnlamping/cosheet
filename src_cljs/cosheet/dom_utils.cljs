@@ -14,6 +14,9 @@
 (defn is-selectable? [node]
   (has-class? node "selectable"))
 
+(defn is-virtual? [node]
+  (has-class? node "virtual"))
+
 (defn is-immutable? [node]
   (has-class? node "immutable"))
 

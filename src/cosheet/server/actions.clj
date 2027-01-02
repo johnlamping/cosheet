@@ -215,7 +215,7 @@
                     (cond-> (update-directed-id-content-value store id to)
                       (not (reverse-id? id))
                       (remove-stale-transparency id)))]
-     (abandon-problem-changes store modified id))))
+     (or (abandon-problem-changes modified id) store))))
 
 (defn object-to-merge-into-renamed
   "When an object is given the given name, the store may already hold a
@@ -248,7 +248,7 @@
   [store selector-id name-element]
   (if-let [[new-store name-id] (replace-selector-by-named-object
                                 store selector-id name-element)]
-    (let [store (abandon-problem-changes store new-store name-id)]
+    (let [store (or (abandon-problem-changes new-store name-id) store)]
       [store (when (identical? store new-store) [name-id])])
     [store nil]))
 
@@ -302,19 +302,18 @@
                          (content (final-template template)))
         _ (assert (object? object-template))
         name (text->value to)
+        ;; Replace generic contents with nil, so a name will match a
+        ;; generic, and a generic name will fall into the template's
+        ;; generic name, rather than adding a second one.
+        strip-generic #(replace-matching-contents % #{'anything 'nothing} nil)
         ;; If the template has an existing name element with a generic
         ;; name, the name the user gives will replace the generic
         ;; name. Otherwise, the user's name gets a new element.
         named-template (make-tree-object-copying-id
                         object-template
-                        (->> (-> object-template
-                                 ;; Replace generic contents with nil,
-                                 ;; so a name will match a generic.
-                                 (replace-matching-contents
-                                  #{'anything 'nothing} nil)
-                                 all-elements
-                                 (merge-element-lists
-                                  [`(~name (~name-label))]))
+                        (->> (merge-element-lists
+                              (all-elements (strip-generic object-template))
+                              [(strip-generic `(~name (~name-label)))])
                              (map #(replace-matching-contents
                                     % nil? 'anything))))
         [new-store object-ids]
@@ -383,15 +382,20 @@
 
 (declare do-delete)
 
-(defn do-set-content
-  [store {:keys [subject-ids client-id component from to template]
+(defn- set-content
+  "Set the content the client asked for, returning the new store, or
+  nil if nothing should change."
+  [store {:keys [subject-ids client-id component from to template
+                 new-subjects]
           :as arguments}]
   (when (and from to (seq subject-ids)
              ;; Typing at a component that shows sub-components, like
              ;; an object with its elements, must not replace them all.
              (empty? (:id->subcomponent @component))
              (every? (fn [id] (link-id? (store-item-id id))) subject-ids)
-             (not (equivalent-primitives? from to))
+             ;; New subjects were just created from virtuals, so even an
+             ;; unchanged value asks for them to be kept.
+             (or new-subjects (not (equivalent-primitives? from to)))
              (every? #(current-content-matches-from? store % from)
                      subject-ids))
     (let [value (text->value to)
@@ -469,6 +473,19 @@
           ;; We might have set the content on a virtual item.
           ;; This will make sure any newly created item is selected.
           (add-following-selection-by-ids store client-id subject-ids))))))
+
+(defn do-set-content
+  "Set the content the client asked for. If the subjects were just
+  created from virtuals and the content gave one of them a problem,
+  like a vacuous column header, return nil, so that the virtuals are
+  never created."
+  [store {:keys [subject-ids new-subjects] :as arguments}]
+  (let [new-store (set-content store arguments)]
+    (if new-subjects
+      (reduce (fn [new-store id]
+                (some-> new-store (abandon-problem-changes id)))
+              new-store subject-ids)
+      new-store)))
 
 (defn do-add-twin
   [store {:keys [subject-ids template virtual session-state client-id]
@@ -712,10 +729,9 @@
                               (adjust-flavors-and-create-entity
                                template subject-id subject-id :after false
                                store)]
-                          (if (= store
-                                 (abandon-problem-changes store s1 subject-id))
-                            [store ids-to-select]
-                            [s1 (conj ids-to-select object-id)])))))
+                          (if (abandon-problem-changes s1 subject-id)
+                            [s1 (conj ids-to-select object-id)]
+                            [store ids-to-select])))))
                   [store []] subject-ids)
           ;; Our template is not an object, and couldn't be converted
           ;; into one. Do nothing.
@@ -881,7 +897,7 @@
                   (replace-unidentified-object-of-changed-element
                    store
                    (if (item-id? target)
-                     (abandon-problem-changes store modified target)
+                     (or (abandon-problem-changes modified target) store)
                      modified)
                    id)))
               store subject-ids))

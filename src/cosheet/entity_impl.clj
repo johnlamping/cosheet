@@ -44,6 +44,9 @@
   (subject-entity [this] nil)
   (containing-elements [this] nil)
 
+  (flip-direction [this]
+    (id->entity-m (flip-id-direction item-id) nil))
+
   (in-different-store [this store-or-entity]
     (id->entity-m item-id
                   (if (satisfies? Store store-or-entity)
@@ -94,6 +97,9 @@
       (assert (object-id? underlying-item-id) this)
       (map #(endpoint->entity % store)
            (source->ids store underlying-item-id))))
+
+  (flip-direction [this]
+    (id->entity-m (flip-id-direction item-id) store))
   
   (in-different-store [this store-or-entity]
     (let [new-store (if (satisfies? Store store-or-entity)
@@ -200,6 +206,9 @@
       (let-R [link-ids (source->ids store underlying-item-id)]
         (map #(endpoint->entity % store)
              link-ids))))
+
+  (flip-direction [this]
+    (id->entity-m (flip-id-direction item-id) store))
 
   (in-different-store [this store-or-entity]
     (let [new-store (if (satisfies? Store store-or-entity)

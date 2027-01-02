@@ -338,6 +338,10 @@
     "If the entity is an object, return all the elements that contain it
     and are not reverse")
 
+  (flip-direction [this]
+    "If the entity is an element, return the same element seen from the
+    opposite direction, so that its content and subject are exchanged.")
+
   (in-different-store [this store-or-entity]
     "Replace the entity with an entity with the same id,
     but with the specified store or the store of the second entity.

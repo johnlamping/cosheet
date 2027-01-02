@@ -48,7 +48,8 @@
     [flavors :refer [semantic-element? orderable-entity? semantic-elements
                      internal-semantic-to-tree semantic-to-tree
                      selector? object-selector? reverse-selector?
-                     forward-selector? object-selector-mark
+                     forward-selector? object-selector-holders
+                     object-selector-mark
                      forward-selector-mark query-mark root-mark
                      transparent? transparency-allowed-to?
                      transparent-mark-for transparent-mark-elements
@@ -505,15 +506,6 @@
 
 (declare update-add-object-adjacent-to abandon-problem-changes)
 
-(defn- object-selector-holder-ids
-  "Return the directed ids of the selector elements whose content is
-  the object with the given id."
-  [store object-id]
-  (concat (filter #(forward-selector? (id->entity % store))
-                  (source->ids store object-id))
-          (filter #(reverse-selector? (id->entity % store))
-                  (map make-reverse-item-id (target->ids store object-id)))))
-
 (defn- selector-root-id
   "Return the id of the query root above the entity with the given id,
   found by following elements to their subjects, and objects to the
@@ -536,8 +528,8 @@
                 (id->source store id))
               visited)
              :else
-             (some #(selector-root-id store (store-item-id %) visited)
-                   (object-selector-holder-ids store id)))))))
+             (some #(selector-root-id store (entity-key %) visited)
+                   (object-selector-holders entity)))))))
 
 (defn- approximating-selector-template
   "Return a selector template approximating the object with the given
@@ -570,26 +562,27 @@
   (let [object (id->entity object-id store)]
     (if (or (selector? object) (uniquely-identified-object? object))
       store
-      (if-let [holder-ids (seq (object-selector-holder-ids store object-id))]
+      (if-let [holders (seq (object-selector-holders object))]
         (let [template (approximating-selector-template store object-id)
               holders-by-root (group-by
-                               #(selector-root-id store (store-item-id %))
-                               holder-ids)
+                               #(selector-root-id store (entity-key %))
+                               holders)
               new-store (reduce
-                         (fn [store holder-ids-under-root]
+                         (fn [store holders-under-root]
                            (let [[store new-id] (update-add-object-adjacent-to
                                                  store template
                                                  (id->entity object-id store)
                                                  :after false)]
-                             (reduce (fn [store holder-id]
+                             (reduce (fn [store holder]
                                        (update-directed-id-content-value
-                                        store holder-id new-id))
-                                     store holder-ids-under-root)))
+                                        store (:item-id holder) new-id))
+                                     store holders-under-root)))
                          store (vals holders-by-root))
               new-store (remove-unsupported-objects new-store [object-id])]
-          (reduce (fn [new-store holder-id]
-                    (abandon-problem-changes store new-store holder-id))
-                  new-store holder-ids))
+          (reduce (fn [new-store holder]
+                    (abandon-problem-changes
+                     store new-store (:item-id holder)))
+                  new-store holders))
         store))))
 
 ;;; Adding new elements and objects, noting the orders in their

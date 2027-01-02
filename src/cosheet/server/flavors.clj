@@ -16,7 +16,8 @@
                     repetition-avoiding-threaded-traverse
                     mutable-entity? store-item-id in-different-store
                     stored-entity? label->forward-elements
-                    label->reverse-elements replace-matching-contents]]
+                    label->reverse-elements replace-matching-contents
+                    containing-elements flip-direction]]
     [store :refer [id-known?]]
     [query :refer [make-not-query make-variable-query special-form?
                    variable-query? variable-name variable-qualifier
@@ -372,6 +373,13 @@
   [entity]
   (concat (label->forward-elements entity :forward-selector)
           (label->reverse-elements entity :reverse-selector)))
+
+(defn object-selector-holders
+  "Return the selector elements whose content is the object."
+  [object]
+  (concat (filter forward-selector? (containing-elements object))
+          (filter reverse-selector?
+                  (map flip-direction (forward-elements object)))))
 
 (defn entity-with-only-selector-elements
   "Return a shallow tree copy of the entity holding only its selector
